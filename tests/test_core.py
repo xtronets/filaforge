@@ -250,7 +250,7 @@ class MeasuredTests(unittest.TestCase):
             ident = Identity("SUNLU", "PLA", "PLA+")
             store.set(ident, "*", {"flow_ratio": "0,98", "pressure_advance": ""})
             store.set(ident, "Creality K1C", {"pressure_advance": 0.04})
-            self.assertEqual(store.get(Identity("Sunlu", "PLA", "PLA+"), "Creality K1C 0.4 nozzle"),
+            self.assertEqual(store.get(Identity("Sunlu", "PLA", "PLA+"), "Creality K1C", 0.4, "Creality K1C 0.4 nozzle"),
                              {"flow_ratio": 0.98, "pressure_advance": 0.04})
             self.assertEqual(store.get(ident, "Snapmaker U1 (0.4 nozzle)"), {"flow_ratio": 0.98})
             with self.assertRaises(ValueError):
@@ -291,7 +291,7 @@ class SpoolmanTests(unittest.TestCase):
     def test_read(self):
         data = spoolman.settings_of(self.FILAMENT)
         self.assertEqual(data["K1C"]["pressure_advance"], 0.04)
-        tested = {o.key: o.value for o in spoolman.tested(self.FILAMENT, "Creality K1C 0.4 nozzle")}
+        tested = {o.key: o.value for o in spoolman.tested(self.FILAMENT, "Creality K1C 0.4 nozzle", "K1C")}
         self.assertEqual(tested, {"flow_ratio": 0.98, "pressure_advance": 0.04, "max_volumetric_speed": 18.0})
         self.assertEqual({o.key for o in spoolman.tested(self.FILAMENT, "Snapmaker U1")}, {"max_volumetric_speed"})
         self.assertIsNone(spoolman.settings_of({"extra": {"orca_settings": '"[1]"'}}))

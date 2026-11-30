@@ -13,6 +13,7 @@ import urllib.request
 
 from .model import TESTED, Observation
 from .text import fold, number
+from .measured import LIMITS
 
 FIELD = "orca_settings"
 TIMEOUT = 8
@@ -20,7 +21,7 @@ TIMEOUT = 8
 TESTED_KEYS = {
     "filament_flow_ratio": "flow_ratio", "pressure_advance": "pressure_advance",
     "filament_max_volumetric_speed": "max_volumetric_speed", "nozzle_temperature": "nozzle_temp",
-    "hot_plate_temp": "bed_temp", "textured_plate_temp": "bed_temp", "filament_retraction_length": "retraction_length",
+    "hot_plate_temp": "bed_temp", "filament_retraction_length": "retraction_length",
     "filament_retraction_speed": "retraction_speed", "fan_min_speed": "fan_min", "fan_max_speed": "fan_max",
 }
 # Spooler's own calibration fields (extra, number) -> canonical key
@@ -138,29 +139,38 @@ def settings_of(filament):
     return data if any(isinstance(v, dict) for v in data.values()) else {"*": data}
 
 
-def sections_for(data, printer_name):
+def sections_for(data, printer_name, printer_model=""):
     """The sections that apply to a printer preset, "*" first (later ones win)."""
-    low = fold(printer_name)
-    return [("*", data.get("*") or {})] + [(k, v) for k, v in data.items()
-                                            if k != "*" and isinstance(v, dict) and fold(k) in low]
+    sections = [("*", data.get("*") or {})]
+    for label in dict.fromkeys(filter(None, (fold(printer_model), fold(printer_name)))):
+        sections.extend((k, v) for k, v in data.items() if isinstance(v, dict) and fold(k) == label)
+    return sections
 
 
-def tested(filament, printer_name):
+def tested(filament, printer_name, printer_model=""):
     """Observations of the tested values a Spoolman filament already holds for this printer."""
     out = {}
     data = settings_of(filament) or {}
-    for name, section in sections_for(data, printer_name):
+    pa_disabled = False
+    for name, section in sections_for(data, printer_name, printer_model):
+        enabled = section.get("enable_pressure_advance")
+        if isinstance(enabled, list):
+            enabled = enabled[0] if enabled else None
+        if enabled is not None:
+            pa_disabled = str(enabled).strip().lower() in ("0", "false")
         for key, canonical in TESTED_KEYS.items():
             value = section.get(key)
             value = value[0] if isinstance(value, list) and value else value
             n = number(value)
-            if n is not None:
+            if n is not None and LIMITS[canonical][0] <= n <= LIMITS[canonical][1]:
                 out[canonical] = (n, "Spoolman orca_settings [%s]" % name)
     for field, canonical in CALIBRATION_FIELDS.items():
         raw = (filament.get("extra") or {}).get(field)
         n = number(raw)
-        if n is not None and canonical not in out:
+        if n is not None and LIMITS[canonical][0] <= n <= LIMITS[canonical][1] and canonical not in out:
             out[canonical] = (n, "Spoolman %s" % field)
+    if pa_disabled:
+        out.pop("pressure_advance", None)
     return [Observation(k, v, TESTED, "spoolman", "%s: %s" % (filament.get("name") or "Spoolman", where), "", 1.0)
             for k, (v, where) in out.items()]
 

@@ -94,13 +94,14 @@ class Store:
     def _write(self, data):
         files.write_json(self.path, data, ensure_ascii=False, indent=1, sort_keys=True)
 
-    def get(self, identity, printer_model="", nozzle=None):
-        """{key: value} that apply on this printer and nozzle: the "*" values under the printer's own."""
+    def get(self, identity, printer_model="", nozzle=None, printer_name=""):
+        """Global values, then the exact model and the exact printer preset."""
         sections = self._read()["filaments"].get(identity_key(identity)) or {}
         out = section_values(sections.get("*"), nozzle)
-        for name, values in sections.items():
-            if name != "*" and printer_model and fold(name) in fold(printer_model):
-                out.update(section_values(values, nozzle))
+        for label in dict.fromkeys(filter(None, (fold(printer_model), fold(printer_name)))):
+            for name, values in sections.items():
+                if name != "*" and fold(name) == label:
+                    out.update(section_values(values, nozzle))
         return out
 
     def sections(self, identity):

@@ -96,7 +96,7 @@ def run(identity, presets, fetcher, process_config=None, tested=(), sheet_urls=(
         reports.append(report)
     for url in list(dict.fromkeys(list(sheet_urls) + (sheets if use_online else []))):
         say("tds")
-        obs, report = tds.lookup(fetcher, url, "Data sheet: %s" % identity.label())
+        obs, report = tds.lookup(fetcher, url, "Data sheet: %s" % identity.label(), cache_only=not use_online)
         observations += obs
         reports.append(report)
     for item in sheet_files:

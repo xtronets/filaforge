@@ -27,7 +27,15 @@ if orca is not None:
     def _page_html():
         with open(os.path.join(_plugin.HERE, "ui", "page.html"), encoding="utf-8") as f:
             html = f.read()
-        boot = json.dumps({"version": _plugin.VERSION, "settings": _plugin.read_settings()})
+        translations = {}
+        for language in _plugin.UI_LANGUAGES:
+            if language in ("pl", "en"):
+                continue
+            path = os.path.join(_plugin.HERE, "ui", language + ".json")
+            with open(path, encoding="utf-8") as f:
+                translations[language] = json.load(f)
+        boot = json.dumps({"version": _plugin.VERSION, "settings": _plugin.read_settings(),
+                           "translations": translations})
         boot = boot.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
         return _inline_images(html.replace("/*BOOT*/null", boot))
 

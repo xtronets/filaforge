@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.2
+
+### Polski
+
+**Nowe języki**
+- Dodano niemiecki, czeski, słowacki, ukraiński i francuski. Język można wybrać w ustawieniach lub pozwolić FilaForge rozpoznać go automatycznie.
+- Przetłumaczono menu, ustawienia, kalibrację, raport przed drukiem oraz pytania diagnostyczne. Część szczegółowych opisów usterek pozostaje po angielsku.
+
+**Kontrola wydruku i zapis**
+- Kontrola analizuje każdy użyty filament osobno, w tym przepływ, retrakcje i udział w pierwszej warstwie. Raport ma przełącznik filamentu.
+- Poprawki presetów i potwierdzanie limitu przepływu wymagają aktualnego raportu oraz zgodnego filamentu, drukarki i procesu.
+- Jeśli założona szpula jest nieznana, raport oznacza jej stan jako nieznany. Najpełniejsza szpula z magazynu nie zastępuje założonej.
+- Zapis do Spoolmana używa wartości zatwierdzonych w podglądzie dla konkretnego filamentu i sekcji.
+
+**Przeliczanie i pomiary**
+- Kalibracje są dobierane według dokładnej nazwy modelu lub presetu drukarki, z uwzględnieniem średnicy dyszy. Wpisy ze skróconymi nazwami mogą wymagać zmiany nazwy sekcji.
+- Karty techniczne przeliczają °F na °C. Czas suszenia nie jest interpretowany jako temperatura. W trybie offline adres karty korzysta z zapisanej kopii.
+- Zachowywane są odrębne temperatury płyt i pierwszej warstwy. Zmierzona temperatura dyszy ma pierwszeństwo, a sprzeczne prędkości wentylatora są wykrywane przed zapisem.
+- Poprawiono sprawdzanie włączonego Pressure Advance, odrzucanie wartości spoza zakresu ze Spoolmana i dopasowanie zwykłego PLA do wariantów takich jak PLA+.
+- Obie ścieżki przeliczania procesu zachowują oddzielne wartości wariantów ekstruderów. Parser poprawnie zachowuje tryb ekstruzji Klippera po `G90` i zachowuje indeksy slotów bez danych o masie.
+
+### English
+
+- Added German, Czech, Slovak, Ukrainian and French, including automatic language detection. Some detailed troubleshooting descriptions still use English.
+- Preflight checks each used filament separately and rejects actions from a stale or mismatched report. Remaining filament is marked unknown when the loaded spool cannot be identified.
+- Spoolman writes use the exact confirmed preview. Calibration lookup matches the printer model or preset exactly and accounts for nozzle diameter.
+- Fixed Fahrenheit and drying-time parsing. Offline data-sheet URLs use cached copies. Plate- and layer-specific temperatures are preserved, measured nozzle temperatures take precedence, and conflicting fan values are flagged.
+- Fixed Pressure Advance checks, Spoolman calibration validation and plain-material matching. Both process planning paths preserve extruder-variant settings. G-code handling now preserves Klipper extrusion mode and slot indices when weights are missing.
+
 ## 0.9.1
 
 ### Nowości

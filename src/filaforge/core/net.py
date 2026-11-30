@@ -85,6 +85,12 @@ class Fetcher:
         finally:
             self.ttl = old_ttl
 
+    def cached(self, url):
+        data = self._read_cache(self._path(url), fresh_only=False)
+        if data is None:
+            raise FetchError("no cached copy (offline)")
+        return data
+
     def _download(self, url, accept=None):
         if not url.startswith("https://"):
             raise FetchError("only https addresses are read: %s" % url)

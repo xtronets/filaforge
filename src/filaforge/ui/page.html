@@ -393,7 +393,8 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
   <div class="body">
     <div class="field"><label data-t="spoolman_url"></label><input id="s-spoolman" placeholder="http://192.168.1.2:7912"></div>
     <div class="field"><label data-t="language"></label>
-      <select id="s-language"><option value="auto">Auto</option><option value="pl">Polski</option><option value="en">English</option></select></div>
+      <select id="s-language"><option value="auto" data-t="language_auto">Auto</option><option value="pl">Polski</option><option value="en">English</option>
+        <option value="de">Deutsch</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="uk">Українська</option><option value="fr">Français</option></select></div>
     <label class="row" style="justify-content:flex-start;gap:8px"><input type="checkbox" id="s-online" style="flex:none"><span data-t="online"></span></label>
   </div>
   <div class="foot"><button class="secondary" data-close data-t="cancel"></button><button id="btn-settings-save" data-t="save"></button></div>
@@ -421,6 +422,10 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
   <div class="body">
     <div class="note" data-t="pf_note"></div>
     <div id="pf-head" class="pf-head"></div>
+    <label id="pf-slot-box" class="inline" hidden><span data-t="pf_filament"></span>
+      <select id="pf-slot"></select>
+    </label>
+    <p id="pf-spool-unknown" class="note" data-t="pf_spool_unknown" hidden></p>
     <details id="pf-comparison" open hidden>
       <summary data-t="pf_compare"></summary>
       <table id="pf-compare-table" class="pf-flow"></table>
@@ -478,6 +483,7 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 const BOOT = /*BOOT*/null || {version: 'dev', settings: {language: 'auto', spoolman_url: '', online: true}};
 const T = {
   pl: {
+    language_auto: 'Automatycznie',
     df: 'Defekty', df_title: 'Defekty wydruku',
     df_note: 'Wybierz defekt. FilaForge sprawdzi filament i proces, którymi drukowałeś, i ułoży przyczyny od najbardziej prawdopodobnej. Twojego presetu nie zmienia: poprawia preset FF albo robi jego kopię FF.',
     df_rule: 'Jedna zmiana naraz: wydrukuj ponownie i powiedz, czy pomogło.',
@@ -499,6 +505,11 @@ const T = {
     pf_process: 'Podgląd zmian procesu',
     pf_source_process: 'Proces z G-code', pf_read_at: 'Odczytano G-code',
     pf_compare: 'Porównanie ostatnich cięć tej płyty', pf_previous: 'Poprzednio', pf_current: 'Teraz',
+    pf_slot: 'Filament {n} · {name} · uwagi: {count}',
+    pf_spool_unknown: 'Stan szpuli nieznany. FilaForge nie zna szpuli założonej w drukarce.',
+    pf_flow_unknown: 'Brak danych o przepływie dla tego filamentu w odczytanym G-code.',
+    sp_plan_stale: 'Podgląd zapisu stracił aktualność. Otwórz go ponownie.',
+    fan_conflict: 'Minimalny nawiew przekracza maksymalny. Popraw wartości przed zapisem.',
     pf_delta: 'Zmiana', pf_same: 'Bez zmian', pf_compare_peak: 'Najwyższe p99 przepływu',
     pf_preview: 'Podgląd zmian: {base} → {name}', pf_confirm: 'Zapisz i wybierz proces',
     pf_no_changes: 'Proces nie wymaga zmian przy tym limicie.', pf_undo: 'Wróć do poprzedniego procesu',
@@ -796,6 +807,7 @@ const T = {
     products_found: 'Producent ma w bazie {n} produktów – podpowiadam je w polu „Produkt”.', renamed: 'Ta nazwa była już zajęta przez preset dla innej drukarki, więc dopisałem model drukarki.', show_same: 'Pokaż też {n} ustawień takich jak w presecie bazowym', hide_same: 'Ukryj {n} ustawień takich jak w presecie bazowym', printer_none: 'Nie wybrano drukarki w Orce', layer: 'warstwa {h} mm'
   },
   en: {
+    language_auto: 'Automatic',
     df: 'Defects', df_title: 'Print defects',
     df_note: 'Pick the defect. FilaForge checks the filament and process you printed with and lists the causes, likeliest first. Your own preset is never changed: the fix goes into the FF preset or a new FF copy.',
     df_rule: 'One change at a time: reprint and say whether it helped.',
@@ -817,6 +829,11 @@ const T = {
     pf_process: 'Preview process changes',
     pf_source_process: 'Process from G-code', pf_read_at: 'G-code read at',
     pf_compare: 'Compare the last two slices of this plate', pf_previous: 'Previous', pf_current: 'Current',
+    pf_slot: 'Filament {n} · {name} · findings: {count}',
+    pf_spool_unknown: 'Spool weight is unknown. FilaForge does not know which spool is loaded.',
+    pf_flow_unknown: 'No flow data for this filament in the parsed G-code.',
+    sp_plan_stale: 'The Spoolman preview is out of date. Open a new preview.',
+    fan_conflict: 'Minimum fan speed exceeds maximum fan speed. Correct the values before saving.',
     pf_delta: 'Change', pf_same: 'Unchanged', pf_compare_peak: 'Highest p99 flow',
     pf_preview: 'Preview changes: {base} → {name}', pf_confirm: 'Save and select process',
     pf_no_changes: 'This process needs no changes at this limit.', pf_undo: 'Return to previous process',
@@ -1154,11 +1171,20 @@ const BRANDS = ['Sunlu', 'Polymaker', 'eSUN', 'Elegoo', 'Bambu Lab', 'Creality',
 const $ = id => document.getElementById(id);
 const S = { settings: BOOT.settings, printer: null, processes: [], saved: [], spools: [], spool: null, pick: 'spoolman', orca: [], orcaPreset: null, pickTouched: false,
             sheets: [], files: [], result: null, steps: {}, measured: {}, showSame: false };
+const LOCALES = {pl: 'pl-PL', en: 'en-GB', de: 'de-DE', cs: 'cs-CZ', sk: 'sk-SK', uk: 'uk-UA', fr: 'fr-FR'};
+const EXTRA_LABELS = {};
+for (const [language, strings] of Object.entries(BOOT.translations || {})) {
+  T[language] = strings.messages;
+  EXTRA_LABELS[language] = strings.labels;
+}
 let L = 'pl';
 
 function lang() {
-  const s = S.settings.language;
-  L = s === 'pl' || s === 'en' ? s : ((navigator.language || 'en').toLowerCase().startsWith('pl') ? 'pl' : 'en');
+  const requested = S.settings.language;
+  const browser = (navigator.languages || [navigator.language]).filter(Boolean)
+    .map(tag => tag.toLowerCase().split(/[-_]/)[0]);
+  L = Object.prototype.hasOwnProperty.call(LOCALES, requested) ? requested :
+    (browser.find(language => Object.prototype.hasOwnProperty.call(LOCALES, language)) || 'en');
   document.documentElement.lang = L;
 }
 function t(key, vars) {
@@ -1166,7 +1192,7 @@ function t(key, vars) {
   for (const k in vars || {}) s = s.split('{' + k + '}').join(vars[k]);
   return s;
 }
-function label(key) { return (KEY_LABELS[L] || {})[key] || (KEY_LABELS.en[key]) || key; }
+function label(key) { return EXTRA_LABELS[L]?.[key] || (KEY_LABELS[L] || {})[key] || (KEY_LABELS.en[key]) || key; }
 function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function translate() {
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
@@ -1191,6 +1217,7 @@ function renderPrinter() {
 
 // ---------- filament pick
 function setPick(which) {
+  $('spoolman-plan').hidden = true;
   S.pick = which;
   document.querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('on', b.dataset.pick === which));
   $('pick-spoolman').hidden = which !== 'spoolman';
@@ -1293,7 +1320,7 @@ function renderResult() {
   $('r-legend').textContent = t('legend');
   const net = r.network || {};
   $('r-net').innerHTML = net.cached && !net.downloads
-    ? `${esc(t('net_cached', {date: net.since ? new Date(net.since * 1000).toLocaleDateString(L === 'pl' ? 'pl-PL' : 'en-US') : '–'}))} <button class="link small" id="btn-refresh">${esc(t('net_refresh'))}</button>`
+    ? `${esc(t('net_cached', {date: net.since ? new Date(net.since * 1000).toLocaleDateString(LOCALES[L]) : '–'}))} <button class="link small" id="btn-refresh">${esc(t('net_refresh'))}</button>`
     : net.downloads ? esc(t('net_saved')) : '';
   $('preset-name').value = r.preset_name || r.identity.label;
   $('cooling').value = 'standard'; S.coolSuffix = ''; $('cooling-note').textContent = '';
@@ -1546,7 +1573,7 @@ const DF_LABELS = {
         support_speed: 'Support speed', support_material_interface_fan_speed: 'Support interface fan', filament_z_hop: 'Z hop',
         reduce_crossing_wall: 'Avoid crossing walls' },
 };
-function dfLabel(key) { return (DF_LABELS[L] || {})[key] || label(key); }
+function dfLabel(key) { return (DF_LABELS[L] || {})[key] || EXTRA_LABELS[L]?.[key] || DF_LABELS.en[key] || label(key); }
 const DF = { meta: null, defect: '', answers: {}, rows: [{kind: 'outer', expected: '', measured: ''}], wall: '', slot: null, info: null, causes: [], pending: [] };
 const DF_ICONS = {
   stringing: '<path d="M5 4v16M19 4v16"/><path d="M5 8c4 2 10 2 14 0M5 13c3-1 6 2 9 0s4-1 5 0"/>',
@@ -1582,12 +1609,12 @@ function dfAsk() {
 }
 function dfVars(v) {
   const out = {};
-  for (const k in v || {}) out[k] = typeof v[k] === 'number' ? fmtExact(v[k]) : (/^-?\d+(\.\d+)?%?$/.test(String(v[k])) ? String(v[k]).replace(/^(-?\d+)\.(\d+)/, L === 'pl' ? '$1,$2' : '$1.$2') : v[k]);
+  for (const k in v || {}) out[k] = typeof v[k] === 'number' ? fmtExact(v[k]) : (/^-?\d+(\.\d+)?%?$/.test(String(v[k])) ? String(v[k]).replace(/^(-?\d+)\.(\d+)/, L === 'en' ? '$1.$2' : '$1,$2') : v[k]);
   return out;
 }
 function dfValue(v) {
   if (v === 'nil' || v === '') return t('df_from_printer');
-  return /^-?\d+(\.\d+)?%?$/.test(String(v)) && L === 'pl' ? String(v).replace('.', ',') : String(v);
+  return /^-?\d+(\.\d+)?%?$/.test(String(v)) && L !== 'en' ? String(v).replace('.', ',') : String(v);
 }
 function renderDefectPending() {
   const box = $('df-pending');
@@ -1655,10 +1682,10 @@ function dfOpen() {
 
 // ---------- preset review
 function fmtTime(at) {
-  try { return new Date(at * 1000).toLocaleString(L === 'pl' ? 'pl-PL' : 'en-GB', {dateStyle: 'medium', timeStyle: 'short'}); }
+  try { return new Date(at * 1000).toLocaleString(LOCALES[L], {dateStyle: 'medium', timeStyle: 'short'}); }
   catch (e) { return String(at); }
 }
-function fmtExact(v) { const n = Number(v); return Number.isFinite(n) ? n.toLocaleString(L === 'pl' ? 'pl-PL' : 'en-US', {maximumFractionDigits: 4}) : v; }
+function fmtExact(v) { const n = Number(v); return Number.isFinite(n) ? n.toLocaleString(LOCALES[L], {maximumFractionDigits: 4}) : v; }
 function changeRows(list) {
   return `<table>${(list || []).map(c => `<tr><td>${esc(label(c.orca_key))}</td><td class="n">${esc(fmtExact(c.was))}</td><td>→</td>
     <td class="n"><b>${esc(fmtExact(c.now))}</b></td><td class="muted">${esc(UNITS[c.orca_key] || '')}</td></tr>`).join('')}</table>`;
@@ -1752,6 +1779,7 @@ $('spools').addEventListener('click', e => {
   const row = e.target.closest('[data-id]');
   if (!row) return;
   S.spool = S.spools.find(f => String(f.id) === row.dataset.id) || null;
+  $('spoolman-plan').hidden = true;
   renderSpools();
 });
 $('btn-add-sheet').addEventListener('click', () => {
@@ -1775,9 +1803,14 @@ function research(refresh) {
   const id = identity();
   if (!id.brand) { toast(t(S.pick === 'spoolman' ? 'pick_first' : S.pick === 'orca' ? 'pick_preset' : 'brand_missing'), true); return; }
   S.steps = {}; renderSources(null);
+  $('spoolman-plan').hidden = true;
+  S.result = null;
+  S.resultSpool = null;
+  ['card-result', 'card-process', 'card-measured'].forEach(key => $(key).hidden = true);
   busy($('btn-research'), true);
-  send(Object.assign({cmd: 'research', refresh: refresh === true, sheet_urls: S.sheets, sheet_files: S.files,
-                      spoolman_id: (S.resultSpool = S.pick === 'spoolman' && S.spool ? S.spool.id : null),
+  S.researchRequest = (S.researchRequest || 0) + 1;
+  send(Object.assign({cmd: 'research', request: S.researchRequest, refresh: refresh === true, sheet_urls: S.sheets, sheet_files: S.files,
+                      spoolman_id: S.pick === 'spoolman' && S.spool ? S.spool.id : null,
                       orca_preset: S.pick === 'orca' && S.orcaPreset ? S.orcaPreset.name : null}, id));
 }
 $('btn-research').addEventListener('click', () => research());
@@ -1809,7 +1842,7 @@ $('cooling').addEventListener('change', () => {
 });
 function spoolmanSection() { return (S.printer && S.printer.model) || '*'; }
 $('btn-spoolman-plan').addEventListener('click', () => {
-  if (!(S.pick === 'spoolman' && S.spool)) { toast(t('sp_need'), true); return; }
+  if (!(S.pick === 'spoolman' && S.spool && S.spool.id === S.resultSpool)) { toast(t('sp_plan_stale'), true); return; }
   const box = $('spoolman-plan');
   box.hidden = false;
   box.innerHTML = `<div class="row" style="justify-content:flex-start"><select id="sp-section" class="fit">
@@ -1820,6 +1853,8 @@ $('btn-spoolman-plan').addEventListener('click', () => {
   planSpoolman();
 });
 function planSpoolman() {
+  if (!S.spool || S.spool.id !== S.resultSpool) return;
+  $('spoolman-plan').querySelectorAll('.planbody').forEach(el => el.remove());
   send({cmd: 'spoolman_plan', spoolman_id: S.spool.id, section: $('sp-section').value, settings: chosenSettings()});
 }
 $('btn-save-measured').addEventListener('click', () => {
@@ -1849,7 +1884,7 @@ $('btn-process-plan').addEventListener('click', () => {
   send({cmd: 'process_plan', process: $('p-base').value, max_volumetric_speed: currentMvs(), identity: S.result.identity,
         variant: $('p-variant').value});
 });
-function fmtNum(v) { const n = Number(v); return Number.isFinite(n) ? n.toLocaleString(L === 'pl' ? 'pl-PL' : 'en-US', {maximumFractionDigits: 1}) : v; }
+function fmtNum(v) { const n = Number(v); return Number.isFinite(n) ? n.toLocaleString(LOCALES[L], {maximumFractionDigits: 1}) : v; }
 function reasonText(r) {
   switch (r.code) {
     case 'material': return t('r_material', {cls: r.cls, f: r.factor});
@@ -1896,7 +1931,13 @@ document.body.addEventListener('click', e => {
   if (b) setEnclosed(b.dataset.enclosed === '1');
 });
 $('btn-defects').addEventListener('click', dfOpen);
-const PF = {report: null, preview: null, previous: '', busy: false};
+const PF = {report: null, extruder: null, preview: null, previous: '', busy: false};
+function pfCurrent() {
+  const report = PF.report;
+  if (!report) return null;
+  const slot = (report.checks || []).find(check => check.extruder === PF.extruder);
+  return slot ? Object.assign({}, report, slot) : report;
+}
 function openCalibFor(filament, test) {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   send({cmd: 'calib_target', filament: filament || '', test});
@@ -1907,7 +1948,7 @@ function fmtDur(sec) {
   return h ? `${h} h ${m} min` : `${m} min`;
 }
 function pfBadge() {
-  const f = (PF.report && PF.report.findings) || [];
+  const f = (PF.report && (PF.report.checks || [PF.report]).flatMap(check => check.findings)) || [];
   const stop = f.filter(x => x.level === 'stop').length, warn = f.filter(x => x.level === 'warn').length;
   const el = $('pf-count');
   el.hidden = !(stop || warn);
@@ -1971,19 +2012,24 @@ function renderProcessPreview() {
     '<tr><td>' + esc(t('pf_no_changes')) + '</td></tr>';
 }
 function renderPreflight() {
-  const r = PF.report;
+  const r = pfCurrent();
   renderSliceComparison(r && r.comparison);
   renderProcessPreview();
+  $('pf-slot-box').hidden = !r || (r.checks || []).length < 2;
+  $('pf-spool-unknown').hidden = !r || !r.spool_unknown;
   if (!r) {
     $('pf-head').innerHTML = '';
     $('pf-list').innerHTML = `<div class="pf-ok">${esc(t('pf_none'))}</div>`;
     $('pf-flow-box').hidden = true;
     return;
   }
+  $('pf-slot').replaceChildren(...(r.checks || []).map(check => new Option(
+    t('pf_slot', {n: check.extruder + 1, name: check.filament_label || '–', count: check.findings.length}),
+    check.extruder, false, r.extruder === check.extruder)));
   $('pf-head').innerHTML = [
     [t('pf_file'), r.file], [t('pf_filament'), (r.filaments || []).length ? r.filaments.map(f => f.label + (r.filaments.length > 1 ? ` (${fmtExact(f.grams)} g)` : '')).join(', ') : (r.filament_label || '–')],
     [t('pf_source_process'), r.process ? r.process.replace(/^_local\/[^/]+\//, '') : '–'],
-    [t('pf_read_at'), r.at ? new Date(r.at * 1000).toLocaleTimeString() : '–'],
+    [t('pf_read_at'), r.at ? new Date(r.at * 1000).toLocaleTimeString(LOCALES[L]) : '–'],
     [t('pf_time'), fmtDur(r.time)],
     [t('pf_used'), r.filament_g != null ? fmtExact(r.filament_g) + ' g' : '–'], [t('pf_layers'), r.layers],
     [t('pf_peak') + ((r.filaments || []).length > 1 && r.filament_label ? ' (' + r.filament_label + ')' : ''),
@@ -2002,7 +2048,7 @@ function renderPreflight() {
     const how = x.test ? `<div class="note" style="margin-top:4px">${esc(t('tst_' + x.test))}</div>` : '';
     return `<div class="cause lv-${x.level}"><div class="name">${esc(t('pf_' + x.code))} <span class="kind">${esc(t('pf_lv_' + x.level))}</span></div>
       <div class="why">${esc(t('pfw_' + x.code, v))}${rows}${how}</div><div class="go">${btn}</div></div>`;
-  }).join('') : `<div class="pf-ok">${esc(t('pf_clean'))}</div>`;
+  }).join('') : `<div class="pf-ok">${esc(t(Object.keys(r.roles || {}).length ? 'pf_clean' : 'pf_flow_unknown'))}</div>`;
   const roles = Object.entries(r.roles || {}).sort((a, b) => b[1].time - a[1].time);
   $('pf-flow-box').hidden = !roles.length;
   const lim = r.measured_mvs || r.preset_mvs;
@@ -2020,6 +2066,11 @@ function renderPreflight() {
 }
 $('btn-preflight').addEventListener('click', () => { renderPreflight(); $('dlg-preflight').showModal(); send({cmd: 'preflight'}); });
 $('btn-pf-again').addEventListener('click', () => send({cmd: 'preflight'}));
+$('pf-slot').addEventListener('change', () => {
+  PF.extruder = +$('pf-slot').value;
+  PF.preview = null;
+  renderPreflight();
+});
 $('btn-pf-cancel').addEventListener('click', () => { PF.preview = null; renderProcessPreview(); });
 $('btn-pf-confirm').addEventListener('click', () => {
   if (!PF.preview || PF.busy) return;
@@ -2035,27 +2086,29 @@ $('btn-pf-undo').addEventListener('click', () => {
   send({cmd: 'preflight_process_undo'});
 });
 $('pf-list').addEventListener('click', e => {
+  const report = pfCurrent();
+  if (!report) return;
+  const target = {generation: report.generation, extruder: report.extruder, filament: report.filament};
   const b = e.target.closest('[data-pf]'), tb = e.target.closest('[data-pf-test]');
-  if (tb) { openCalibFor(PF.report.filament, tb.dataset.pfTest); return; }
+  if (tb) { openCalibFor(report.filament, tb.dataset.pfTest); return; }
   const pb = e.target.closest('[data-pf-process]');
   if (pb) {
     if (PF.busy || !PF.report) return;
     PF.busy = true;
     pb.disabled = true;
-    send({cmd: 'preflight_process', generation: PF.report.generation});
+    send(Object.assign({cmd: 'preflight_process'}, target));
     return;
   }
   const ab = e.target.closest('[data-pf-accept]');
   if (ab && PF.report) {
-    const x = PF.report.findings[+ab.dataset.pfAccept];
     ab.disabled = true;
-    send({cmd: 'preflight_accept', filament: PF.report.filament, values: x.accept, model: PF.report.model, nozzle: PF.report.nozzle});
+    send(Object.assign({cmd: 'preflight_accept'}, target));
     return;
   }
   if (!b || !PF.report) return;
-  const x = PF.report.findings[+b.dataset.pf];
+  const x = report.findings[+b.dataset.pf];
   b.disabled = true;
-  send({cmd: 'preflight_apply', code: x.code, changes: x.changes, filament: PF.report.filament});
+  send(Object.assign({cmd: 'preflight_apply', code: x.code}, target));
 });
 $('df-list').addEventListener('click', e => {
   const b = e.target.closest('[data-defect]');
@@ -2163,6 +2216,10 @@ function onMessage(m) {
       const before = {lang: L, url: S.settings.spoolman_url};
       S.settings = m.settings; lang(); translate(); renderPrinter(); renderSpools();
       const changed = before.lang !== L || before.url !== S.settings.spoolman_url;
+      if (before.lang !== L) {
+        renderOrca(); renderReview(); renderSaved(); renderPreflight();
+        if (S.target && !S.result) renderCalib();
+      }
       if (S.result && changed) renderResult();     // the material table or an enclosure: the open plan stays
       if (S.settings.spoolman_url && changed) send({cmd: 'spoolman_list'});
       break; }
@@ -2183,8 +2240,9 @@ function onMessage(m) {
       }
       break;
     case 'result':
+      if (m.request != null && m.request !== S.researchRequest) break;
       busy($('btn-research'), false);
-      S.result = m; S.printer = m.printer || S.printer;
+      S.result = m; S.resultSpool = m.spoolman_id; S.printer = m.printer || S.printer;
       renderPrinter(); renderSources(m.reports); renderResult();
       break;
     case 'measured':
@@ -2231,6 +2289,8 @@ function onMessage(m) {
       break;
     case 'spoolman_plan': {
       const box = $('spoolman-plan');
+      if (box.hidden || !S.spool || m.id !== S.spool.id || m.id !== S.resultSpool ||
+          !$('sp-section') || m.section !== $('sp-section').value) break;
       const v = k => m.values[k], old = k => (m.existing || {})[k];
       const add = (m.added || []).map(k => `<li>${esc(label(k))} = <span class="mono">${esc(v(k))}</span></li>`).join('');
       const diff = (m.differs || []).map(k => `<li><label class="inline"><input type="checkbox" data-ow="${esc(k)}"> ${esc(label(k))}:
@@ -2255,7 +2315,11 @@ function onMessage(m) {
       if (all) all.addEventListener('change', () => { div.querySelectorAll('[data-ow]').forEach(el => el.checked = all.checked); sync(); });
       div.querySelectorAll('[data-ow]').forEach(el => el.addEventListener('change', sync));
       sync();
-      if (w) w.addEventListener('click', () => { w.disabled = true; send({cmd: 'spoolman_write', spoolman_id: m.id, section: m.section, settings: chosenSettings(), overwrite: chosen()}); });
+      if (w) w.addEventListener('click', () => {
+        if (box.hidden || !S.spool || m.id !== S.spool.id || m.id !== S.resultSpool) return;
+        w.disabled = true;
+        send({cmd: 'spoolman_write', spoolman_id: m.id, section: m.section, plan: m.plan, overwrite: chosen()});
+      });
       break; }
     case 'spoolman_written':
       $('spoolman-plan').hidden = true;
@@ -2282,6 +2346,7 @@ function onMessage(m) {
       renderWarnings();
       break;
     case 'preflight':
+      if (!PF.report || !m.report || PF.report.generation !== m.report.generation) PF.extruder = null;
       PF.report = m.report;
       if (PF.preview && (!m.report || PF.preview.generation !== m.report.generation)) PF.preview = null;
       pfBadge();
@@ -2357,14 +2422,14 @@ function onMessage(m) {
       renderHistoryDiff(m);
       break;
     case 'error': {
-      if (m.where && m.where.startsWith('preflight_process')) {
+      if (m.where && m.where.startsWith('preflight')) {
         PF.busy = false;
         if (m.message === 'pf_preview_stale') PF.preview = null;
         if (m.message === 'pf_undo_stale') PF.previous = '';
         if ($('dlg-preflight').open) renderPreflight();
       }
       busy($('btn-research'), false); busy($('btn-make-preset'), false); busy($('btn-process-save'), false);
-      const msg = T[L][m.message] ? t(m.message) : m.message;
+      const msg = (T[L]?.[m.message] || T.en[m.message]) ? t(m.message) : m.message;
       if (m.where === 'spoolman_list') { $('spool-note').textContent = msg; renderSpools(); }
       else toast(t('err', {m: msg}), true);
       if (m.where === 'research') renderSources([]);

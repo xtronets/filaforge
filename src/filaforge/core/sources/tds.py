@@ -72,6 +72,12 @@ def html_text(data):
 
 def normalise(text):
     text = text.replace("℃", "°C").replace("：", ":").replace("～", "~").replace(" ", " ")
+    def fahrenheit(match):
+        values = [(float(v.replace(",", ".")) - 32) * 5 / 9 for v in match.groups() if v is not None]
+        return "-".join("%.1f" % v for v in values) + " °C"
+
+    text = re.sub(r"(?<![\d.])(?:(\d+(?:[.,]\d+)?)\s*(?:°\s*F)?\s*(?:-|–|—|~|\bto\b)\s*)?"
+                  r"(\d+(?:[.,]\d+)?)\s*°\s*F\b", fahrenheit, text, flags=re.I)
     text = re.sub(r"(\d)\s*°\s*C", r"\1 °C", text)
     return [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines() if line.strip()]
 
@@ -204,13 +210,14 @@ def parse(text):
                 if n:
                     found["vitrification"] = n[-1]
                     found["_vitrification_from"] = name
-            elif name == "dry" and "dry_temp" not in found:
-                n = _numbers(joined, 35, 130)
+            elif name == "dry":
+                hours_pattern = r"(\d+(?:[.,]\d+)?)\s*(?:[-–~]\s*(\d+(?:[.,]\d+)?)\s*)?(?:hours?\b|hrs?\b|h\b)"
+                n = _numbers(re.sub(hours_pattern, " ", joined, flags=re.I), 35, 130)
                 if n:
-                    found["dry_temp"] = n[0]
-                hours = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:-|–|~)?\s*(\d+(?:[.,]\d+)?)?\s*(?:h\b|hours?|hrs?)", joined, re.I)
+                    found.setdefault("dry_temp", n[0])
+                hours = re.search(hours_pattern, joined, re.I)
                 if hours:
-                    found["dry_time"] = _f(hours.group(2) or hours.group(1))
+                    found.setdefault("dry_time", _f(hours.group(2) or hours.group(1)))
             elif name == "chamber" and "chamber_temp" not in found:
                 n = _numbers(joined, 20, 120)
                 if n:
@@ -242,9 +249,9 @@ def from_bytes(data, label, url):
                              url, {"chars": len(text)})
 
 
-def lookup(fetcher, url, label="Data sheet"):
+def lookup(fetcher, url, label="Data sheet", cache_only=False):
     try:
-        data = fetcher.get(url, accept="application/pdf,text/html;q=0.8")
+        data = fetcher.cached(url) if cache_only else fetcher.get(url, accept="application/pdf,text/html;q=0.8")
     except FetchError as error:
         return [], SourceReport("tds", False, 0, str(error), url)
     return from_bytes(data, label, url)

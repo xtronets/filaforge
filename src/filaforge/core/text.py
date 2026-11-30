@@ -76,6 +76,8 @@ def match_score(query, name, material=""):
     penalty = sum(0.45 if t in DISTINCT_WORDS else 0.15 for t in only)
     base = (2 * len(common)) / (len(qs) + len(ns)) if (qs or ns) else 1.0
     if not q:   # nothing asked beyond the material: the plain product is the best fit
+        if ns & DISTINCT_WORDS:
+            return 0.0
         base = 1.0
     return max(0.0, min(1.0, base - penalty + (0.1 if common else 0)))
 

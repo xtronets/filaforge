@@ -172,7 +172,7 @@ def fit(config, nozzle, max_volumetric_speed, material, product="", machine=None
     return changes
 
 
-def fit_overrides(config, nozzle, limit, material, product, machine, table):
+def fit_overrides(config, nozzle, limit, material, product, machine, table, variant="standard"):
     """Calculate overrides while keeping separate settings for Orca's extruder variants."""
     keys = SPEEDS.keys() | set(ACCELERATIONS)
     variants = {key: config[key].split(",") for key in keys
@@ -181,16 +181,18 @@ def fit_overrides(config, nozzle, limit, material, product, machine, table):
     for index in range(max(map(len, variants.values()), default=1)):
         selected = dict(config)
         selected.update({key: values[min(index, len(values) - 1)] for key, values in variants.items()})
-        for change in fit(selected, nozzle, limit, material, product, machine, "standard", table):
+        for change in fit(selected, nozzle, limit, material, product, machine, variant, table):
             key = change["key"]
             if key in variants:
                 if index < len(variants[key]):
-                    values = overrides.setdefault(key, variants[key].copy())
-                    values[index] = str(change["new"])
+                    entry = overrides.setdefault(key, dict(change, base=config[key], new=variants[key].copy()))
+                    entry["new"][index] = str(change["new"])
             elif index == 0:
-                overrides[key] = change["new"]
-    return [{"key": key, "new": ",".join(value) if isinstance(value, list) else value}
-            for key, value in overrides.items()]
+                overrides[key] = change
+    for change in overrides.values():
+        if isinstance(change["new"], list):
+            change["new"] = ",".join(change["new"])
+    return list(overrides.values())
 
 
 def describe(reason):

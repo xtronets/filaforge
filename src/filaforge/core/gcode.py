@@ -53,7 +53,7 @@ class RoleStats:
         self.volume = 0.0
         self.length = 0.0
         self.max_flow = 0.0
-        self.hist = {}              # flow rounded to 0.5 mm³/s -> seconds
+        self.hist = {}              # flow rounded to 0.01 mm³/s -> seconds
 
     def add(self, length, seconds, volume):
         self.time += seconds
@@ -62,7 +62,7 @@ class RoleStats:
         if seconds > 0:
             flow = volume / seconds
             self.max_flow = max(self.max_flow, flow)
-            key = round(flow * 2) / 2
+            key = round(flow, 2)
             self.hist[key] = self.hist.get(key, 0.0) + seconds
 
     def time_above(self, flow):
@@ -88,7 +88,7 @@ class RoleStats:
 
 
 class Layer:
-    __slots__ = ("index", "z", "height", "time_feed", "retractions", "volume", "roles")
+    __slots__ = ("index", "z", "height", "time_feed", "retractions", "volume", "roles", "tool_retractions", "tool_volume")
 
     def __init__(self, index, z=None, height=None):
         self.index = index
@@ -98,6 +98,8 @@ class Layer:
         self.retractions = 0
         self.volume = 0.0
         self.roles = {}             # role -> seconds
+        self.tool_retractions = {}
+        self.tool_volume = {}
 
     def as_dict(self):
         return {"index": self.index, "z": self.z, "height": self.height, "time_feed": round(self.time_feed, 2),
@@ -137,7 +139,7 @@ class Result:
         values = self.values(key)
         if not values:
             return None
-        return values[index] if index < len(values) else values[0]
+        return values[0] if len(values) == 1 else values[index] if 0 <= index < len(values) else None
 
     def used_extruders(self):
         """The extruders the print uses: from the grams used per extruder, else the T commands, else [0]."""
@@ -149,7 +151,7 @@ class Result:
                     used.append(i)
             except ValueError:
                 pass
-        return used or sorted(self.tools) or [0]
+        return sorted(set(used) | {tool for tool, roles in self.tool_roles.items() if roles}) or sorted(self.tools) or [0]
 
     def number(self, key, index=0):
         try:
@@ -173,11 +175,10 @@ class Result:
                 try:
                     out.append(float(x))
                 except ValueError:
-                    pass
-            if not out:
-                return None
+                    out.append(None)
             if index is None:
-                return round(sum(out), 2)
+                values = [v for v in out if v is not None]
+                return round(sum(values), 2) if values else None
             return out[index] if index < len(out) else None
         return amount("filament used [mm]"), amount("filament used [g]")
 
@@ -203,6 +204,22 @@ def _arc_length(x0, y0, x1, y1, i, j, clockwise):
 
 def parse(lines, filament_diameter=None):
     """Result of a G-code file read line by line (an open file or any iterable of str)."""
+    if hasattr(lines, "seek") and lines.seekable():
+        pos = lines.tell()
+        klipper = _is_klipper(lines)
+        lines.seek(pos)
+    else:
+        lines = list(lines)
+        klipper = _is_klipper(lines)
+    return _parse(lines, filament_diameter, klipper)
+
+
+def _is_klipper(lines):
+    return any(line.partition("=")[2].strip().strip('"').lower() == "klipper"
+               for line in lines if line.lstrip().startswith("; gcode_flavor ="))
+
+
+def _parse(lines, filament_diameter, klipper):
     out = Result()
     config_lines = []
     in_config = False
@@ -216,7 +233,7 @@ def parse(lines, filament_diameter=None):
     out.layers.append(layer)
     started = False             # the first ;LAYER_CHANGE: moves before it (start G-code) are not a layer
     pending_z = None
-    retracted = False
+    retracted = set()
     moves = []                  # extruding moves kept until the filament diameter is known (from the config block)
     area = None
     if filament_diameter:
@@ -280,8 +297,9 @@ def parse(lines, filament_diameter=None):
             nz = (z + words["Z"] if relative_xyz else words["Z"]) if "Z" in words else z
             de = 0.0
             if "E" in words:
-                de = words["E"] if relative_e else words["E"] - e
-                e = e + words["E"] if relative_e else words["E"]
+                relative = relative_e or (klipper and relative_xyz)
+                de = words["E"] if relative else words["E"] - e
+                e = e + words["E"] if relative else words["E"]
             if head in ("G2", "G3") and ("I" in words or "J" in words):
                 length = _arc_length(x, y, nx, ny, words.get("I", 0.0), words.get("J", 0.0), head == "G2")
                 length = math.hypot(length, nz - z)
@@ -292,17 +310,18 @@ def parse(lines, filament_diameter=None):
             if length <= 1e-9 and de != 0:
                 # extruder only: a retraction or an unretraction
                 if de < 0:
-                    if not retracted:
+                    if tool not in retracted:
                         out.retractions += 1
                         if started:
                             layer.retractions += 1
-                    retracted = True
+                            layer.tool_retractions[tool] = layer.tool_retractions.get(tool, 0) + 1
+                    retracted.add(tool)
                 else:
-                    retracted = False
+                    retracted.discard(tool)
                 seconds = abs(de) / speed if speed > 0 else 0.0
                 layer.time_feed += seconds if started else 0.0
             elif de > 0 and length > 0:
-                retracted = False
+                retracted.discard(tool)
                 out.moves += 1
                 if started:
                     layer.time_feed += seconds
@@ -311,11 +330,12 @@ def parse(lines, filament_diameter=None):
                     else:
                         _record(out, layer, tool, role, length, seconds, de * area)
             elif length > 0:
-                if de < 0 and not retracted:       # a wipe: retracting while moving
+                if de < 0 and tool not in retracted:       # a wipe: retracting while moving
                     out.retractions += 1
                     if started:
                         layer.retractions += 1
-                    retracted = True
+                        layer.tool_retractions[tool] = layer.tool_retractions.get(tool, 0) + 1
+                    retracted.add(tool)
                 out.travel_length += length
                 out.travel_time += seconds
                 if started:
@@ -335,7 +355,8 @@ def parse(lines, filament_diameter=None):
             out.tools.add(tool)
         elif head == "G90":                     # as Marlin: absolute E too, until an M83 after it
             relative_xyz = False
-            relative_e = False
+            if not klipper:
+                relative_e = False
         elif head == "G91":
             relative_xyz = True
     out.config = _config(config_lines)
@@ -359,6 +380,7 @@ def _record(out, layer, tool, role, length, seconds, volume):
             stats = roles[role] = RoleStats()
         stats.add(length, seconds, volume)
     layer.volume += volume
+    layer.tool_volume[tool] = layer.tool_volume.get(tool, 0.0) + volume
     layer.roles[role] = layer.roles.get(role, 0.0) + seconds
 
 

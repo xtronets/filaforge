@@ -60,7 +60,7 @@ class PluginTests(unittest.TestCase):
         self.assertIn("https://api.openfilamentdatabase.org", perms["network_http"])
         self.assertIn(os.path.join(self.data, "user"), perms["fs_readwrite"])    # where the bundle is written
         html = self.page.get_ui()
-        self.assertIn('"version": "0.9.1"', html)
+        self.assertIn('"version": "0.9.2"', html)
         self.assertNotIn("/*BOOT*/null", html)
         self.assertNotIn("{{img:", html)
         self.assertIn('src="data:image/webp;base64,', html)
@@ -537,8 +537,11 @@ class PluginTests(unittest.TestCase):
         self.plugin.store().set(ident, "*", {}, nozzle=0.4)
         report = self.last("preflight", self.send(cmd="preflight"))["report"]
         self.assertIn("flow_at_limit", [f["code"] for f in report["findings"]])
-        posted = self.send(cmd="preflight_accept", filament=report["filament"], values={"max_volumetric_speed": 24},
-                           model=report["model"], nozzle=report["nozzle"])
+        bundle = self.orca.host.preset_bundle()
+        bundle.filaments.selected = next(i for i, p in enumerate(bundle.filaments.presets)
+                                         if p.name == report["filament"])
+        posted = self.send(cmd="preflight_accept", filament=report["filament"],
+                           generation=report["generation"], extruder=report["extruder"])
         self.last("preflight_accepted", posted)
         after = self.last("preflight", posted)["report"]
         self.assertEqual(after["measured_mvs"], 24)

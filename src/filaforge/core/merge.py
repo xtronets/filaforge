@@ -235,6 +235,8 @@ def orca_settings(picks, base_config=None, chamber_control=False):
     out = []
     nozzle = picks.get("nozzle_temp")
     nozzle_range = picks.get("nozzle_temp_range")
+    fan_min, fan_max = picks.get("fan_min"), picks.get("fan_max")
+    fan_conflict = fan_min is not None and fan_max is not None and fan_min.value > fan_max.value
     for orca_key, key, default in ORCA_MAP:
         pick = picks.get(key)
         if pick is None:
@@ -245,10 +247,14 @@ def orca_settings(picks, base_config=None, chamber_control=False):
             continue   # the base preset already holds the generic value
         note = pick.note
         value = pick.value
+        if key == "bed_temp" and orca_key != "hot_plate_temp" and str(base_config.get(orca_key, "")).strip():
+            continue  # a single temperature cannot replace a surface- or layer-specific base value
+        if key == "bed_temp" and pick.kind in (TESTED, PRESET) and orca_key.startswith("textured_"):
+            continue  # measurements and imported presets map bed_temp to smooth PEI
         if orca_key == "nozzle_temperature_initial_layer":
             hi = nozzle_range.value[1] if nozzle_range and nozzle_range.kind != BASELINE else None
             value = nozzle.value + 5 if pick.kind != TESTED else nozzle.value
-            if hi is not None:
+            if hi is not None and pick.kind != TESTED:
                 value = min(value, hi)
             note = "first layer: nozzle +5 °C, within the maker's range" if pick.kind != TESTED else "as tested"
         elif orca_key.endswith("_range_low"):
@@ -256,7 +262,7 @@ def orca_settings(picks, base_config=None, chamber_control=False):
         elif orca_key.endswith("_range_high"):
             value = pick.value[1]
         elif orca_key == "enable_pressure_advance":
-            value = 1
+            value = int(pick.value > 0)
         elif orca_key == "activate_chamber_temp_control":
             if not chamber_control or not pick.value:
                 continue
@@ -268,6 +274,9 @@ def orca_settings(picks, base_config=None, chamber_control=False):
             same = abs(float(base_text) - float(text)) < 1e-6
         except ValueError:
             same = base_text == text
+        if fan_conflict and key in ("fan_min", "fan_max"):
+            default = False
+            note = "Conflicting sources: minimum cooling exceeds maximum cooling"
         out.append({"orca_key": orca_key, "value": text, "from": key, "kind": pick.kind,
                     "apply": default and not same, "same_as_base": same, "note": note,
                     "confidence": pick.confidence()})

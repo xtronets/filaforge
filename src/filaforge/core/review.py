@@ -21,7 +21,7 @@ SYNC_KEYS = {
     "fan_min_speed": "fan_min", "fan_max_speed": "fan_max", "chamber_temperature": "chamber_temp",
 }
 # a measurement goes into these keys of a preset
-APPLY_KEYS = {"nozzle_temp": ("nozzle_temperature",), "bed_temp": ("hot_plate_temp", "hot_plate_temp_initial_layer"),
+APPLY_KEYS = {"nozzle_temp": ("nozzle_temperature",), "bed_temp": ("hot_plate_temp",),
               "flow_ratio": ("filament_flow_ratio",), "pressure_advance": ("pressure_advance",),
               "max_volumetric_speed": ("filament_max_volumetric_speed",),
               "retraction_length": ("filament_retraction_length",),
@@ -190,7 +190,8 @@ def apply_values(preset, updates):
         out[key] = [text] * len(old) if isinstance(old, list) and old else [text]
         if key == "pressure_advance":
             old = out.get("enable_pressure_advance")
-            out["enable_pressure_advance"] = ["1"] * (len(old) if isinstance(old, list) and old else 1)
+            out["enable_pressure_advance"] = ["1" if number(value) else "0"] * (
+                len(old) if isinstance(old, list) and old else 1)
     return out
 
 

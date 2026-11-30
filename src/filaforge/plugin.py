@@ -22,7 +22,8 @@ from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "0.9.1"
+VERSION = "0.9.2"
+UI_LANGUAGES = ("pl", "en", "de", "cs", "sk", "uk", "fr")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
 MAX_ORIGINS = 40
@@ -540,7 +541,7 @@ def review_inputs(bundle):
                 item["base_hash_now"] = review.config_hash(_config(bp)) if bp is not None else None
             model, nozzle = printer_facts(bundle, entry.get("printer", ""))
             ident = saved_identity(entry, cfg)
-            item["measured"] = review.measured_updates(shelf.get(ident, model, nozzle))
+            item["measured"] = review.measured_updates(shelf.get(ident, model, nozzle, entry.get("printer", "")))
             fid = _clean(cfg.get("filament_id"))
             item["derived"] = [{"name": u["name"], "config": u["config"]} for u in users
                                if (fid and _clean(u["config"].get("filament_id")) == fid) or
@@ -624,7 +625,7 @@ def defect_context(bundle, slot=None):
     key = "%s|%s" % (measured.identity_key(ident), printer["name"])
     ctx = {"cls": cls, "filament": fil, "process": proc, "printer": prn, "enclosed": enclosed,
            "chamber_control": printer["chamber_control"],
-           "measured": store().get(ident, printer["model"], printer["nozzle"])}
+           "measured": store().get(ident, printer["model"], printer["nozzle"], printer["name"])}
     info = {"slots": [{"slot": n, "name": str(p.name), "label": orca_presets.bare_name(str(p.name))} for n, p in slots],
             "slot": next((n for n, p in slots if p is chosen), 1), "filament": fil_name,
             "filament_label": orca_presets.bare_name(fil_name), "filament_ff": fil_name.startswith(FF_PREFIX),
@@ -836,32 +837,36 @@ def plate_title():
     return names[0] if len(names) == 1 else "%s + %d" % (names[0], len(names) - 1)
 
 
-def preflight_context(bundle, result):
-    """ctx for preflight.check from the presets the G-code was sliced with (read on the UI thread). With several
-    filaments the checks are for the one the print uses most."""
+def preflight_context(bundle, result, extruder=None):
+    """Context for one sliced filament, captured on OrcaSlicer's UI thread."""
     used = result.used_extruders()
     grams = {i: (result.filament_used(i)[1] or 0.0) for i in used}
-    extruder = max(used, key=lambda i: grams[i])
+    if extruder not in used:
+        extruder = max(used, key=lambda i: grams[i])
     names = [result.setting("filament_settings_id", i) or "" for i in used]
     fil_name = result.setting("filament_settings_id", extruder) or ""
     preset = find_filament(bundle, fil_name)
     if preset is not None:
         fil_name = str(preset.name)
     config = _config(preset) if preset is not None else {}
-    ident = preset_identity(bundle, fil_name, config) if fil_name else None
+    ident = preset_identity(bundle, fil_name, config) if preset is not None else None
     printer = printer_info(bundle)
-    nozzle = result.number("nozzle_diameter", extruder) or printer["nozzle"]
+    nozzle = result.number("nozzle_diameter", extruder)
+    if nozzle is None and not result.values("nozzle_diameter") and len(used) == 1:
+        nozzle = printer["nozzle"]
     model = result.setting("printer_model") or printer["model"]
     cls = habits.material_class(ident.material, ident.product) if ident else \
         habits.material_class(result.setting("filament_type", extruder) or "", "")
-    mine = store().get(ident, model, nozzle) if ident else {}
+    sliced_printer = result.setting("printer_settings_id") or ""
+    mine = store().get(ident, model, nozzle, sliced_printer) if ident and nozzle else {}
     spool = None
     if fil_name.startswith(FF_PREFIX):
         _, meta = find_saved(bundle, fil_name[len(FF_PREFIX):])
         spool = (meta or {}).get("spoolman_id")
     return {"cls": cls, "measured": mine, "filament": fil_name, "extruder": extruder, "nozzle": nozzle,
             "model": model, "identity": ident,
-            "filaments": [{"name": n, "label": orca_presets.bare_name(n), "grams": grams[i]} for i, n in zip(used, names)],
+            "filaments": [{"extruder": i, "name": n, "label": orca_presets.bare_name(n),
+                           "grams": result.filament_used(i)[1]} for i, n in zip(used, names)],
             "process": result.setting("print_settings_id") or "", "spoolman_id": spool,
             "label": orca_presets.bare_name(fil_name) if fil_name else ""}
 
@@ -888,6 +893,8 @@ class Tab:
         self.post = post
         self.busy = set()
         self.preflight_request = 0
+        self.spoolman_request = 0
+        self.spoolman_preview = None
         self.process_preview = None
         self.process_undo = None
         self.process_selecting = False
@@ -946,29 +953,25 @@ class Tab:
             if result is None:
                 self.reply("preflight", report=None)
                 return
-        ctx = preflight_context(orca.host.preset_bundle(), result)
-        settings = read_settings()
+        bundle = orca.host.preset_bundle()
+        primary = preflight_context(bundle, result)
+        contexts = [primary if slot["extruder"] == primary["extruder"] else
+                    preflight_context(bundle, result, slot["extruder"]) for slot in primary["filaments"]]
         title = model or plate_title() or os.path.basename(path)
 
         def work():
-            if ctx["spoolman_id"] and settings["spoolman_url"]:
-                try:
-                    spools = spoolman.Client(settings["spoolman_url"]).spools(ctx["spoolman_id"])
-                    weights = [s["remaining_weight"] for s in spools if isinstance(s.get("remaining_weight"),
-                                                                                     (int, float))]
-                    if weights:
-                        # several spools: held to the fullest one, so a stop is never a false alarm
-                        ctx["spool_left_g"] = max(weights)
-                        ctx["spool_label"] = "%s (#%s)" % (ctx["label"], max(spools, key=lambda s: s.get(
-                            "remaining_weight") or 0)["id"])
-                except spoolman.SpoolmanError as error:
-                    log.info("pre-flight spool: %s", error)
-            report = preflight.check(result, ctx)
-            report["can_fit"] = bool(ctx["identity"]) and any(
-                f["code"] in ("flow_over_measured", "flow_at_limit") for f in report["findings"])
-            report.update(file=title, at=at, generation=generation, comparison=comparison, filament=ctx["filament"],
-                          filament_label=ctx["label"], filaments=ctx["filaments"], process=ctx["process"],
-                          cls=ctx["cls"], model=ctx["model"], nozzle=ctx["nozzle"])
+            reports = []
+            for ctx in contexts:
+                report = preflight.check(result, ctx)
+                report["can_fit"] = bool(ctx["identity"]) and any(
+                    f["code"] in ("flow_over_measured", "flow_at_limit") for f in report["findings"])
+                report.update(filament=ctx["filament"], filament_label=ctx["label"], cls=ctx["cls"],
+                              model=ctx["model"], nozzle=ctx["nozzle"], extruder=ctx["extruder"],
+                              spool_unknown=bool(ctx["spoolman_id"]))
+                reports.append(report)
+            selected = next(r for r in reports if r["extruder"] == primary["extruder"])
+            report = dict(selected, file=title, at=at, generation=generation, comparison=comparison,
+                          filaments=primary["filaments"], process=primary["process"], checks=reports)
             with Preflight.lock:
                 if generation == Preflight.generation and request == self.preflight_request:
                     self.reply("preflight", report=report)
@@ -999,17 +1002,11 @@ class Tab:
     def on_preflight_accept(self, data):
         """The user vouches for a limit the preset already has (it printed well at it): kept as their measurement
         for this filament, printer and nozzle, so the check stops asking for a test."""
-        bundle = orca.host.preset_bundle()
-        preset = find_filament(bundle, data.get("filament"))
-        if preset is None:
-            raise ValueError("defect_no_filament")
-        values = {k: v for k, v in (data.get("values") or {}).items() if k in measured.LIMITS}
-        if not values:
-            return
-        ident = preset_identity(bundle, str(preset.name), _config(preset))
-        printer = printer_info(bundle)
-        section = str(data.get("model") or printer["model"] or "*")
-        nozzle = measured.nozzle_tag(data.get("nozzle")) or printer["nozzle"]
+        _, _, _, _, ctx, result = self._preflight_target(data)
+        values = next((f["accept"] for f in preflight.check(result, ctx)["findings"] if "accept" in f), None)
+        if not values or not ctx["nozzle"] or not ctx["model"]:
+            raise ValueError("pf_preview_stale")
+        ident, section, nozzle = ctx["identity"], ctx["model"], ctx["nozzle"]
         old = store().sections(ident).get(section) or {}
         keep = {k: v for k, v in measured.section_values(old, nozzle).items() if not str(k).startswith("_")}
         store().set(ident, section, dict(keep, **values), nozzle)
@@ -1026,14 +1023,14 @@ class Tab:
             if result is None or generation != Preflight.generation or generation != data.get("generation"):
                 raise ValueError("pf_preview_stale")
         bundle = orca.host.preset_bundle()
-        ctx = preflight_context(bundle, result)
+        ctx = preflight_context(bundle, result, data.get("extruder"))
         ident = ctx["identity"]
         if ident is None:
             raise ValueError("defect_no_filament")
         proc_name = result.setting("print_settings_id") or ""
         proc = bundle.prints.find_preset(proc_name) or bundle.prints.find_preset(re.sub(r"^_local/[^/]+/", "",
                                                                                          proc_name))
-        if proc is None:
+        if proc is None and not proc_name:
             proc = _selected(bundle.prints)
         if proc is None:
             raise ValueError("defect_no_process")
@@ -1126,18 +1123,40 @@ class Tab:
             self.process_selecting = False
             raise
 
-    def on_preflight_apply(self, data):
-        changes = [c for c in (data.get("changes") or []) if isinstance(c, dict) and c.get("target") in
-                   ("filament", "process") and c.get("key") and c.get("after") is not None]
-        if not changes:
-            return
+    def _preflight_target(self, data):
+        with Preflight.lock:
+            result = Preflight.result
+            if (result is None or data.get("generation") != Preflight.generation
+                    or Preflight.result_generation != Preflight.generation):
+                raise ValueError("pf_preview_stale")
         bundle = orca.host.preset_bundle()
-        ctx, info, chosen, proc_preset = defect_context(bundle, data.get("slot"))
-        want = str(data.get("filament") or "")
-        if want:
-            match = [(n, p) for n, p in plate_filaments(bundle) if str(p.name) == want]
-            if match:
-                ctx, info, chosen, proc_preset = defect_context(bundle, match[0][0])
+        slot = data.get("extruder")
+        if type(slot) is not int or slot not in result.used_extruders():
+            raise ValueError("pf_preview_stale")
+        ctx = preflight_context(bundle, result, slot)
+        active_filaments = dict(plate_filaments(bundle))
+        chosen = active_filaments.get(slot + 1)
+        current_process = _selected(bundle.prints)
+        sliced_printer = result.setting("printer_settings_id")
+        printer = printer_info(bundle)
+        current_name = str(getattr(current_process, "name", ""))
+        sliced_presets = {item["extruder"]: find_filament(bundle, item["name"]) for item in ctx["filaments"]}
+        if (chosen is None or str(chosen.name) != ctx["filament"] or ctx["filament"] != data.get("filament")
+                or not current_name or ctx["process"] not in (current_name, re.sub(r"^_local/[^/]+/", "", current_name))
+                or (sliced_printer and sliced_printer != printer["name"])
+                or (ctx["model"] and ctx["model"] != printer["model"])
+                or any(preset is None or str(getattr(active_filaments.get(extruder + 1), "name", "")) != str(preset.name)
+                       for extruder, preset in sliced_presets.items())):
+            raise ValueError("pf_preview_stale")
+        _, info, chosen, proc_preset = defect_context(bundle, slot + 1)
+        return bundle, info, chosen, proc_preset, ctx, result
+
+    def on_preflight_apply(self, data):
+        bundle, info, chosen, proc_preset, ctx, result = self._preflight_target(data)
+        changes = next((f.get("changes") for f in preflight.check(result, ctx)["findings"]
+                        if f["code"] == data.get("code")), None)
+        if not changes:
+            raise ValueError("pf_preview_stale")
         written = write_fix(bundle, info, chosen, proc_preset, changes, reason="preflight")
         self.reply("preflight_applied", code=data.get("code"), written=written, saved=saved_presets(bundle))
 
@@ -1151,7 +1170,7 @@ class Tab:
             if url:
                 spoolman.base_url(url)
             changes["spoolman_url"] = url
-        if data.get("language") in ("auto", "pl", "en"):
+        if data.get("language") in ("auto", *UI_LANGUAGES):
             changes["language"] = data["language"]
         if isinstance(data.get("online"), bool):
             changes["online"] = data["online"]
@@ -1200,7 +1219,7 @@ class Tab:
         except ValueError:
             pass
         settings = read_settings()
-        tested_store = store().get(identity, printer["name"], printer["nozzle"])
+        tested_store = store().get(identity, printer["model"], printer["nozzle"], printer["name"])
         spool_id = data.get("spoolman_id")
         urls = [u for u in (data.get("sheet_urls") or []) if isinstance(u, str) and u.startswith(("https://",
                                                                                                     "http://"))]
@@ -1216,7 +1235,7 @@ class Tab:
                     try:
                         filament = spoolman.Client(settings["spoolman_url"]).filament(spool_id)
                         have = {o.key for o in tested}
-                        tested += [o for o in spoolman.tested(filament, printer["name"]) if o.key not in have]
+                        tested += [o for o in spoolman.tested(filament, printer["name"], printer["model"]) if o.key not in have]
                     except spoolman.SpoolmanError as error:
                         self.reply("progress", step="spoolman", message=str(error))
                 result = research.run(identity, presets, reader, process_config, tested, urls, files,
@@ -1227,6 +1246,7 @@ class Tab:
                     if report["source"] == "tds" and report["ok"]:
                         remember_origin(report["url"])
                 result.update(printer=printer, measured=store().sections(identity),
+                              request=data.get("request"), spoolman_id=spool_id,
                               preset_name=writer.with_marker(orca_presets.bare_name(own["name"]) if own
                                                              else identity.label()), licences=[ofd.LICENCE, spoolmandb.LICENCE],
                               network={"downloads": reader.downloads, "cached": reader.hits, "since": reader.oldest,
@@ -1266,6 +1286,11 @@ class Tab:
         mode = str(data.get("cooling") or "standard")
         cooled = cooling.apply(values, mode, habits.material_class(identity.material, identity.product), base_config)
         values.update(cooled)
+        if {"fan_min_speed", "fan_max_speed"} & values.keys():
+            low = review.number(values.get("fan_min_speed", base_config.get("fan_min_speed")))
+            high = review.number(values.get("fan_max_speed", base_config.get("fan_max_speed")))
+            if low is not None and high is not None and low > high:
+                raise ValueError("fan_conflict")
         preset = writer.filament_preset(name, base_config, values, printer["name"], identity,
                                         measured.identity_key(identity),
                                         "FilaForge %s from %s" % (VERSION, base_name or "defaults"))
@@ -1301,8 +1326,17 @@ class Tab:
         section = str(data.get("section") or "*")
         values = {str(r["orca_key"]): str(r["value"]) for r in data.get("settings") or []
                   if r.get("orca_key") and str(r.get("value", "")).strip()}
-
-        overwrite = [str(k) for k in data.get("overwrite") or []]
+        if write:
+            preview = self.spoolman_preview
+            if preview is None or preview[:4] != (data.get("plan"), url, fid, section):
+                raise ValueError("sp_plan_stale")
+            values, allowed = preview[4:]
+            overwrite = [k for k in data.get("overwrite") or [] if k in allowed]
+            self.spoolman_preview = None
+        else:
+            self.spoolman_request += 1
+            request = self.spoolman_request
+            self.spoolman_preview = None
 
         def work():
             try:
@@ -1316,7 +1350,9 @@ class Tab:
                         raise spoolman.SpoolmanError("orca_settings_invalid")
                     result = spoolman.merge_settings(current, section, values)
                     result.pop("data")
-                    self.reply("spoolman_plan", section=section, id=fid, values=values, **result)
+                    if request == self.spoolman_request:
+                        self.spoolman_preview = (request, url, fid, section, values, result["differs"])
+                        self.reply("spoolman_plan", plan=request, section=section, id=fid, values=values, **result)
             except Exception as error:
                 self.fail("spoolman_write" if write else "spoolman_plan", error)
         spawn(work)
@@ -1336,8 +1372,8 @@ class Tab:
         settings = read_settings()
         table = habits.table(settings["habits"])
         cls = habits.material_class(identity.material, identity.product)
-        changes = process.fit(config, printer["nozzle"], mvs, identity.material, identity.product,
-                              machine_limits(bundle), used, table)
+        changes = process.fit_overrides(config, printer["nozzle"], mvs, identity.material, identity.product,
+                                        machine_limits(bundle), table, used)
         label = identity.label() + ("" if used == "standard" else " small parts")
         name = writer.with_marker(process.process_name(base_name, label))
         self.reply("process_plan", base=base_name, name=writer.safe_name(name), changes=changes, variant=used,
@@ -1352,8 +1388,19 @@ class Tab:
         base_config = preset_config(bundle.prints, base_name)   # it must exist
         own_base = not is_system(bundle.prints, base_name)
         allowed = set(process.SPEEDS) | set(process.ACCELERATIONS)
-        changes = [c for c in data.get("changes") or [] if c.get("key") in allowed and
-                   isinstance(c.get("new"), (int, float))]
+        changes = []
+        for change in data.get("changes") or []:
+            key, value = change.get("key"), change.get("new")
+            if key not in allowed:
+                continue
+            base = str(base_config.get(key, "")).split(",")
+            if isinstance(value, str) and len(base) > 1:
+                parts = value.split(",")
+                if len(parts) == len(base) and all(v == old or re.fullmatch(r"[1-9]\d*", v)
+                                                   for v, old in zip(parts, base)):
+                    changes.append(change)
+            elif isinstance(value, (int, float)) and len(base) == 1:
+                changes.append(change)
         name = writer.safe_name(writer.with_marker(str(data.get("name") or base_name)))
         name, renamed = unique_name(name, printer, bundle)
         preset = process.preset(base_name, name, [printer["name"]] if printer["name"] else [], changes,

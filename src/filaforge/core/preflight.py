@@ -81,7 +81,10 @@ def check(result, ctx):
 
     # 0. the print was sliced with other values than you measured: the profile is behind your measurements
     stale = []
+    plate = (result.setting("curr_bed_type") or "").lower()
     for key, value in sorted(mine.items()):
+        if key == "bed_temp" and plate and plate not in ("smooth pei plate", "high temp plate", "hot_plate"):
+            continue
         for orca_key in APPLY_KEYS.get(key, ()):
             sliced = result.number(orca_key, extruder)
             if sliced is None and orca_key in FALLBACK:
@@ -90,6 +93,9 @@ def check(result, ctx):
                 continue
             if abs(sliced - value) > CLOSE.get(orca_key, 1e-6):
                 stale.append({"target": "filament", "key": orca_key, "before": _f(sliced, 4), "after": _f(value, 4)})
+    pa = result.setting("enable_pressure_advance", extruder)
+    if mine.get("pressure_advance", 0) > 0 and str(pa).lower() in ("0", "false"):
+        stale.append({"target": "filament", "key": "enable_pressure_advance", "before": "0", "after": "1"})
     if stale:
         out.append(_finding("profile_behind", "warn", {"n": str(len(stale)),
                                                        "keys": ", ".join(c["key"] for c in stale)}, stale))
@@ -121,7 +127,7 @@ def check(result, ctx):
     _, own_grams = result.filament_used(extruder)
     left = ctx.get("spool_left_g")
     total_grams = grams
-    grams = own_grams if own_grams is not None else grams
+    grams = own_grams
     if grams and left is not None:
         if grams > left:
             out.append(_finding("spool_short", "stop", {"need": _f(grams), "left": _f(left),
@@ -133,13 +139,13 @@ def check(result, ctx):
     # 4. many retractions on a material that strings or grinds
     limit = RETRACTIONS_PER_LAYER.get(cls)
     if limit and result.layers:
-        busy = [lay for lay in result.layers if lay.retractions > limit]
+        busy = [lay for lay in result.layers if lay.tool_retractions.get(extruder, 0) > limit]
         if len(busy) >= max(3, len(result.layers) * 0.1):
-            worst = max(busy, key=lambda lay: lay.retractions)
+            worst = max(busy, key=lambda lay: lay.tool_retractions[extruder])
             changes = []
             if (result.setting("reduce_crossing_wall") or "0") in ("0", "false"):
                 changes = [{"target": "process", "key": "reduce_crossing_wall", "before": "0", "after": "1"}]
-            out.append(_finding("retractions", "warn", {"layers": str(len(busy)), "max": str(worst.retractions),
+            out.append(_finding("retractions", "warn", {"layers": str(len(busy)), "max": str(worst.tool_retractions[extruder]),
                                                         "z": _f(worst.z or 0, 2), "cls": cls, "limit": str(limit)},
                                 changes))
 
@@ -147,7 +153,7 @@ def check(result, ctx):
     if cls in WARPING and result.layers:
         first = result.layers[0]
         height = first.height or result.number("initial_layer_print_height") or 0.2
-        area = first.volume / height if height else 0.0
+        area = first.tool_volume.get(extruder, 0.0) / height if height else 0.0
         brim = (result.setting("brim_type") or "").lower()
         if area >= BRIM_AREA_MM2 and brim in ("no_brim", "none", ""):
             out.append(_finding("warp_brim", "warn", {"area": _f(area / 100), "cls": cls},
