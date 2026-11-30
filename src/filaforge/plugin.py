@@ -22,7 +22,7 @@ from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
 MAX_ORIGINS = 40
@@ -757,6 +757,9 @@ class Preflight:
     model = ""              # the project's model name OrcaSlicer passes with the event
     at = 0.0
     generation = 0
+    result_generation = 0
+    comparison = None
+    slices = {}             # preview path, printer and project -> latest summary
     listeners = []          # post functions of open pages
 
     @classmethod
@@ -775,13 +778,27 @@ class Preflight:
             result = gcode.read(path)
         except OSError as error:
             log.info("pre-flight: %s not read: %s", path, error)
-            return
+            result = None
         with cls.lock:
             if mine != cls.generation:
                 return          # a newer export came meanwhile
             cls.result, cls.path, cls.model, cls.at = result, path, model, time.time()
+            cls.result_generation = mine
+            cls.comparison = None
+            if result is not None:
+                # Orca reuses its preview file for a plate on subsequent slices.
+                key = (os.path.normcase(os.path.abspath(path)), model, result.setting("printer_settings_id"),
+                       result.setting("printer_model"))
+                latest = preflight.slice_summary(result)
+                previous = cls.slices.pop(key, None)
+                cls.slices[key] = latest
+                if len(cls.slices) > 32:
+                    del cls.slices[next(iter(cls.slices))]
+                if previous is not None:
+                    cls.comparison = {"previous": previous, "current": latest}
             listeners = list(cls.listeners)
-        log.info("pre-flight: read %s (%d layers)", os.path.basename(path), len(result.layers))
+        if result is not None:
+            log.info("pre-flight: read %s (%d layers)", os.path.basename(path), len(result.layers))
         for post in listeners:
             try:
                 post({"cmd": "preflight_ready", "file": os.path.basename(path)})
@@ -870,6 +887,10 @@ class Tab:
     def __init__(self, post):
         self.post = post
         self.busy = set()
+        self.preflight_request = 0
+        self.process_preview = None
+        self.process_undo = None
+        self.process_selecting = False
 
     def reply(self, cmd, **data):
         try:
@@ -913,15 +934,21 @@ class Tab:
     # -- pre-flight
     def on_preflight(self, data):
         with Preflight.lock:
-            result, path, at = Preflight.result, Preflight.path, Preflight.at
             if self.post not in Preflight.listeners:
                 Preflight.listeners.append(self.post)
-        if result is None:
-            self.reply("preflight", report=None)
-            return
+            generation = Preflight.generation
+            if generation != Preflight.result_generation:
+                return  # the next completed export will notify the page
+            result, path, model, at = Preflight.result, Preflight.path, Preflight.model, Preflight.at
+            comparison = Preflight.comparison
+            self.preflight_request += 1
+            request = self.preflight_request
+            if result is None:
+                self.reply("preflight", report=None)
+                return
         ctx = preflight_context(orca.host.preset_bundle(), result)
         settings = read_settings()
-        title = Preflight.model or plate_title() or os.path.basename(path)
+        title = model or plate_title() or os.path.basename(path)
 
         def work():
             if ctx["spoolman_id"] and settings["spoolman_url"]:
@@ -939,10 +966,12 @@ class Tab:
             report = preflight.check(result, ctx)
             report["can_fit"] = bool(ctx["identity"]) and any(
                 f["code"] in ("flow_over_measured", "flow_at_limit") for f in report["findings"])
-            report.update(file=title, at=at, filament=ctx["filament"],
+            report.update(file=title, at=at, generation=generation, comparison=comparison, filament=ctx["filament"],
                           filament_label=ctx["label"], filaments=ctx["filaments"], process=ctx["process"],
                           cls=ctx["cls"], model=ctx["model"], nozzle=ctx["nozzle"])
-            self.reply("preflight", report=report)
+            with Preflight.lock:
+                if generation == Preflight.generation and request == self.preflight_request:
+                    self.reply("preflight", report=report)
         spawn(work)
 
     def on_calib_target(self, data):
@@ -988,13 +1017,14 @@ class Tab:
         self.on_preflight({})
 
     def on_preflight_process(self, data):
-        """The process the print was sliced with, recalculated for the filament's flow as "Print process for this
-        filament" does (speeds held to the limit: your measurement, else the preset's), saved as an FF process and
-        selected, so the next slice is within the limit."""
-        with Preflight.lock:
-            result = Preflight.result
-        if result is None:
+        """Preview the exact overrides before writing or selecting a process preset."""
+        if self.process_selecting:
             return
+        self.process_preview = None
+        with Preflight.lock:
+            result, generation = Preflight.result, Preflight.result_generation
+            if result is None or generation != Preflight.generation or generation != data.get("generation"):
+                raise ValueError("pf_preview_stale")
         bundle = orca.host.preset_bundle()
         ctx = preflight_context(bundle, result)
         ident = ctx["identity"]
@@ -1014,46 +1044,87 @@ class Tab:
         printer = printer_info(bundle)
         settings = read_settings()
         table = habits.table(settings["habits"])
-        changes = process.fit(config, ctx["nozzle"] or printer["nozzle"], limit, ident.material, ident.product,
-                              machine_limits(bundle), "standard", table)
-        allowed = set(process.SPEEDS) | set(process.ACCELERATIONS)
-        changes = [c for c in changes if c.get("key") in allowed and isinstance(c.get("new"), (int, float))]
-        reload_fn = orca.host.preset.bundles.reload_local
-        if proc_name.startswith(FF_PREFIX):
-            # FilaForge's own process: changed in place (the history keeps the old one)
-            target = proc_name[len(FF_PREFIX):]
-            ff, meta = find_saved(bundle, target)
-            new = dict(read_json(meta["file"]))
-            for c in changes:
-                new[c["key"]] = str(c["new"])
-            ff.save(new, reload_fn, Tab._meta(meta), "preflight")
-        else:
-            label = orca_presets.bare_name(ctx["filament"]) or ident.label()
-            target = writer.safe_name(writer.with_marker(process.process_name(proc_name, label)))
-            target, _ = unique_name(target, printer, bundle)
-            own_base = not is_system(bundle.prints, proc_name)
-            preset = process.preset(proc_name, target, [printer["name"]] if printer["name"] else [], changes,
-                                    config if own_base else None)
-            install(preset, bundle, printer["name"])
-        full = FF_PREFIX + target
-        self.reply("preflight_process", name=target, changes=len(changes), limit=limit, saved=saved_presets(bundle))
+        changes = process.fit_overrides(config, ctx["nozzle"] or printer["nozzle"], limit,
+                                        ident.material, ident.product, machine_limits(bundle), table)
+        label = orca_presets.bare_name(ctx["filament"]) or ident.label()
+        stem = (proc_name[len(FF_PREFIX):] if proc_name.startswith(FF_PREFIX)
+                else writer.with_marker(process.process_name(proc_name, label)))
+        target = writer.safe_name(stem)
+        occupied = {s["name"].casefold() for s in saved_presets(bundle)}
+        for i in range(bundle.prints.size()):
+            name = re.sub(r"^_local/[^/]+/", "", str(bundle.prints.preset(i).name))
+            occupied.add(name.casefold())
+        suffix = 2
+        while target.casefold() in occupied:
+            end = " (%d)" % suffix
+            target = writer.safe_name(stem[:120 - len(end)] + end)
+            suffix += 1
+        own_base = not is_system(bundle.prints, proc_name)
+        preset = process.preset(proc_name, target, [printer["name"]] if printer["name"] else [], changes,
+                                config if own_base else None)
+        self.process_preview = (generation, printer["name"], preset, limit, len(changes))
+        self.reply("preflight_preview", generation=generation, name=target, base=proc_name, limit=limit,
+                   changes=[dict(c, before=config.get(c["key"])) for c in changes])
+
+    def on_preflight_process_confirm(self, data):
+        if self.process_selecting:
+            return
+        plan = self.process_preview
+        self.process_preview = None
+        bundle = orca.host.preset_bundle()
+        printer = printer_info(bundle)["name"]
+        with Preflight.lock:
+            generation = Preflight.generation
+        if plan is None or plan[:2] != (generation, printer) or data.get("generation") != generation:
+            raise ValueError("pf_preview_stale")
+        _, _, preset, limit, count = plan
+        target = preset["name"]
+        if not count or find_saved(bundle, target)[1] or bundle.prints.find_preset(target):
+            raise ValueError("pf_preview_stale")
         editor = getattr(getattr(getattr(orca.host, "preset", None), "process", None), "begin_update", None)
         if editor is None:
             self.reply("preflight_selected", name=target, ok=False)
             return
+        previous = _selected(bundle.prints)
+        previous = str(previous.name) if previous is not None else ""
+        install(preset, bundle, printer)
+        self.reply("preflight_process", name=target, changes=count, limit=limit, saved=saved_presets(bundle))
+        full = FF_PREFIX + target
+        self._select_process(editor, (full, target), printer, previous=previous)
 
+    def on_preflight_process_undo(self, data):
+        if self.process_selecting or self.process_undo is None:
+            return
+        printer, applied, previous = self.process_undo
+        bundle = orca.host.preset_bundle()
+        current = _selected(bundle.prints)
+        editor = getattr(getattr(getattr(orca.host, "preset", None), "process", None), "begin_update", None)
+        if (editor is None or printer_info(bundle)["name"] != printer or current is None
+                or str(current.name) not in applied or bundle.prints.find_preset(previous) is None):
+            raise ValueError("pf_undo_stale")
+        self._select_process(editor, (previous,), printer, undo=True)
+
+    def _select_process(self, editor, names, printer, previous="", undo=False):
+        self.process_selecting = True
         def select():
-            # begin_update selects the preset through OrcaSlicer's own flow; it must not run on the UI thread
             ok = False
-            for name in (full, target):
+            for name in names:
                 try:
-                    orca.host.preset.process.begin_update(name).commit()
+                    editor(name).commit()
                     ok = True
                     break
                 except Exception as error:
                     log.info("selecting %s: %s", name, error)
-            self.reply("preflight_selected", name=target, ok=ok)
-        spawn(select)
+            if ok:
+                self.process_undo = (printer, names, previous) if previous and not undo else None
+            self.process_selecting = False
+            self.reply("preflight_selected", name=names[-1], ok=ok, undo=undo,
+                       previous=self.process_undo[2] if self.process_undo else "")
+        try:
+            spawn(select)
+        except Exception:
+            self.process_selecting = False
+            raise
 
     def on_preflight_apply(self, data):
         changes = [c for c in (data.get("changes") or []) if isinstance(c, dict) and c.get("target") in

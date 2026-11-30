@@ -4,7 +4,7 @@ The plan the settings describe is not what the printer does: OrcaSlicer caps spe
 slows short layers down, and a wide line pushes more plastic than a narrow one at the same speed. This module
 measures the result instead, from the file itself:
 
-- every extruding move: its feature (;TYPE:), length, time at its feed rate, volume and so its flow (mm³/s);
+- every extruding move: its tool, feature (;TYPE:), length, time at its feed rate, volume and flow (mm³/s);
 - every layer: its height, its time at the feed rates (without acceleration: a lower bound), its retractions;
 - the header and the config block OrcaSlicer appends: filament used, estimated time, the settings it sliced with.
 
@@ -111,6 +111,7 @@ class Result:
         self.config = {}            # the config block OrcaSlicer appends
         self.layers = []
         self.roles = {}
+        self.tool_roles = {}
         self.travel_length = 0.0
         self.travel_time = 0.0
         self.retractions = 0
@@ -210,6 +211,7 @@ def parse(lines, filament_diameter=None):
     relative_e = False
     relative_xyz = False
     role = "custom"
+    tool = 0
     layer = Layer(0)
     out.layers.append(layer)
     started = False             # the first ;LAYER_CHANGE: moves before it (start G-code) are not a layer
@@ -219,11 +221,6 @@ def parse(lines, filament_diameter=None):
     area = None
     if filament_diameter:
         area = math.pi * (filament_diameter / 2) ** 2
-
-    def flush_moves():
-        for (lay, rl, length, seconds, filament) in moves:
-            _record(out, lay, rl, length, seconds, filament * area)
-        moves.clear()
 
     for raw in lines:
         line = raw.strip()
@@ -310,9 +307,9 @@ def parse(lines, filament_diameter=None):
                 if started:
                     layer.time_feed += seconds
                     if area is None:
-                        moves.append((layer, role, length, seconds, de))
+                        moves.append((layer, tool, role, length, seconds, de))
                     else:
-                        _record(out, layer, role, length, seconds, de * area)
+                        _record(out, layer, tool, role, length, seconds, de * area)
             elif length > 0:
                 if de < 0 and not retracted:       # a wipe: retracting while moving
                     out.retractions += 1
@@ -334,27 +331,33 @@ def parse(lines, filament_diameter=None):
         elif head == "M83":
             relative_e = True
         elif len(head) > 1 and head[0] == "T" and head[1:].isdigit():
-            out.tools.add(int(head[1:]))
+            tool = int(head[1:])
+            out.tools.add(tool)
         elif head == "G90":                     # as Marlin: absolute E too, until an M83 after it
             relative_xyz = False
             relative_e = False
         elif head == "G91":
             relative_xyz = True
     out.config = _config(config_lines)
-    if area is None:
-        diameter = out.number("filament_diameter") or 1.75
-        area = math.pi * (diameter / 2) ** 2
-        flush_moves()
+    if moves:
+        areas = {}
+        for tool in out.tools | {0}:
+            diameter = out.number("filament_diameter", tool) or 1.75
+            areas[tool] = math.pi * (diameter / 2) ** 2
+        for lay, tool, role, length, seconds, filament in moves:
+            _record(out, lay, tool, role, length, seconds, filament * areas[tool])
     if not started:
         out.layers = []
     return out
 
 
-def _record(out, layer, role, length, seconds, volume):
-    stats = out.roles.get(role)
-    if stats is None:
-        stats = out.roles[role] = RoleStats()
-    stats.add(length, seconds, volume)
+def _record(out, layer, tool, role, length, seconds, volume):
+    tool_roles = out.tool_roles.setdefault(tool, {})
+    for roles in (tool_roles, out.roles):
+        stats = roles.get(role)
+        if stats is None:
+            stats = roles[role] = RoleStats()
+        stats.add(length, seconds, volume)
     layer.volume += volume
     layer.roles[role] = layer.roles.get(role, 0.0) + seconds
 

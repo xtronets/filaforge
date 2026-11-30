@@ -41,32 +41,43 @@ def _finding(code, level, vars=None, changes=None, test=None):
     return out
 
 
-def _flow_time_above(result, limit):
+def _flow_time_above(roles, limit):
     """{role: seconds above limit}, the roles that count, and the total."""
     per = {}
-    for role in FLOW_ROLES:
-        seconds = result.role(role).time_above(limit)
+    for role, stats in roles.items():
+        seconds = stats.time_above(limit)
         if seconds > 0:
             per[role] = seconds
     return per, sum(per.values())
 
 
+def slice_summary(result):
+    """Comparable values independent of Spoolman, local measurements and the active tab."""
+    _, grams = result.filament_used()
+    peak = max((stats.percentile(0.99) for roles in result.tool_roles.values()
+                for role, stats in roles.items() if role in FLOW_ROLES and stats.time), default=None)
+    return {"process": result.setting("print_settings_id"), "time": result.total_time(),
+            "filament_g": grams, "peak_flow": peak}
+
+
 def check(result, ctx):
     """Findings for a gcode.Result. ctx: {cls, measured ({canonical key: number}: the user's measurements for this
     filament, printer and nozzle), extruder (the one the checked filament prints from, 0 by default),
-    spool_left_g or None, spool_label}. Flow peaks are the 99th percentile: a single short segment's rounding is
-    no peak."""
+    spool_left_g or None, spool_label}. Flow statistics use only that extruder's moves. Peaks are the 99th
+    percentile so a single short segment's rounding is no peak."""
     out = []
     cls = ctx.get("cls") or ""
     total = result.total_time() or 0.0
-    printing = sum(result.role(r).time for r in FLOW_ROLES) or 0.0
     extruder = int(ctx.get("extruder") or 0)
+    roles = {r: stats for r, stats in result.tool_roles.get(extruder, {}).items()
+             if r in FLOW_ROLES and stats.time > 0}
+    printing = sum(stats.time for stats in roles.values())
     preset_mvs = result.number("filament_max_volumetric_speed", extruder)
     mine = dict(ctx.get("measured") or {})
     if ctx.get("measured_mvs") and "max_volumetric_speed" not in mine:
         mine["max_volumetric_speed"] = ctx["measured_mvs"]
     measured = mine.get("max_volumetric_speed")
-    peak = max((result.role(r).percentile(0.99) for r in FLOW_ROLES), default=0.0)
+    peak = max((stats.percentile(0.99) for stats in roles.values()), default=0.0)
 
     # 0. the print was sliced with other values than you measured: the profile is behind your measurements
     stale = []
@@ -85,7 +96,7 @@ def check(result, ctx):
 
     # 1. the hotend asked for more than this filament melts (your max flow test)
     if measured and printing:
-        per, above = _flow_time_above(result, measured)
+        per, above = _flow_time_above(roles, measured)
         share = above / printing
         if share >= SHARE_INFO:
             worst = max(per, key=per.get)
@@ -95,7 +106,7 @@ def check(result, ctx):
                                  "role": worst, "preset": _f(preset_mvs) if preset_mvs else ""}, changes))
     # 2. no measurement and the print runs at the preset's limit: a max flow test is worth it
     elif preset_mvs and printing:
-        per, above = _flow_time_above(result, preset_mvs * NEAR_LIMIT)
+        _, above = _flow_time_above(roles, preset_mvs * NEAR_LIMIT)
         share = above / printing
         if share >= SHARE_WARN:
             # not a problem by itself (OrcaSlicer holds the flow there); worth it only while the limit is unchecked:
@@ -147,4 +158,4 @@ def check(result, ctx):
     out.sort(key=lambda f: order[f["level"]])
     return {"findings": out, "time": total, "filament_g": total_grams, "filament_mm": mm, "peak_flow": round(peak, 2),
             "preset_mvs": preset_mvs, "measured_mvs": measured, "measured": mine, "layers": len(result.layers),
-            "roles": {r: result.role(r).as_dict() for r in FLOW_ROLES if result.role(r).time > 0}}
+            "roles": {r: roles[r].as_dict() for r in FLOW_ROLES if r in roles}}

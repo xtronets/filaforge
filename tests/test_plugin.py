@@ -60,7 +60,7 @@ class PluginTests(unittest.TestCase):
         self.assertIn("https://api.openfilamentdatabase.org", perms["network_http"])
         self.assertIn(os.path.join(self.data, "user"), perms["fs_readwrite"])    # where the bundle is written
         html = self.page.get_ui()
-        self.assertIn('"version": "0.9.0"', html)
+        self.assertIn('"version": "0.9.1"', html)
         self.assertNotIn("/*BOOT*/null", html)
         self.assertNotIn("{{img:", html)
         self.assertIn('src="data:image/webp;base64,', html)
@@ -502,11 +502,18 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(codes["flow_over_measured"]["vars"]["measured"], "20")
         self.assertEqual(report["filament"], "Generic PLA @K1C-all")
         self.assertEqual(report["file"], "plate_1.gcode")
+        self.assertEqual(report["process"], "0.20mm Standard @Creality K1C")
+        self.assertGreater(report["at"], 0)
         self.assertEqual(report["layers"], 5)
         self.assertEqual(codes["profile_behind"]["changes"][0]["after"], "20")
         # the process recalculated for 20 mm³/s, saved as FilaForge's and selected
         self.assertTrue(report["can_fit"])
-        posted = self.send(cmd="preflight_process")
+        preview = self.last("preflight_preview", self.send(cmd="preflight_process", generation=report["generation"]))
+        self.assertFalse(self.orca.reloads)
+        self.assertFalse(self.orca.selected)
+        self.assertTrue(preview["changes"])
+        self.assertTrue(all("before" in change for change in preview["changes"]))
+        posted = self.send(cmd="preflight_process_confirm", generation=preview["generation"])
         done = self.last("preflight_process", posted)
         self.assertGreater(done["changes"], 0)
         self.assertEqual(done["limit"], 20)
@@ -516,6 +523,16 @@ class PluginTests(unittest.TestCase):
                                done["name"] + ".json"), encoding="utf-8") as f:
             saved = json.load(f)
         self.assertEqual(saved["inherits"], "0.20mm Standard @Creality K1C")
+        editor = self.orca.host.preset.process.begin_update
+        editor("My process").commit()
+        stale = self.last("error", self.send(cmd="preflight_process_undo"))
+        self.assertEqual(stale["message"], "pf_undo_stale")
+        self.assertEqual(self.orca.selected[-1], "My process")
+        editor(self.orca.selected[0]).commit()
+        undo = self.last("preflight_selected", self.send(cmd="preflight_process_undo"))
+        self.assertTrue(undo["ok"] and undo["undo"])
+        self.assertEqual(self.orca.selected[-1], "0.20mm Standard @Creality K1C")
+        self.assertEqual(len(self.orca.reloads), 1)
         # a print at the preset's limit, not measured: "the limit is checked" makes it the user's measurement
         self.plugin.store().set(ident, "*", {}, nozzle=0.4)
         report = self.last("preflight", self.send(cmd="preflight"))["report"]
@@ -526,6 +543,73 @@ class PluginTests(unittest.TestCase):
         after = self.last("preflight", posted)["report"]
         self.assertEqual(after["measured_mvs"], 24)
         self.assertNotIn("flow_at_limit", [f["code"] for f in after["findings"]])
+
+    def test_preflight_discards_out_of_order_reports(self):
+        import test_gcode
+
+        path = os.path.join(self.data, "plate.gcode")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(test_gcode.fake_gcode()))
+        queued = []
+        self.plugin.spawn = lambda fn, *args: queued.append((fn, args))
+
+        def run(index=0):
+            fn, args = queued.pop(index)
+            fn(*args)
+
+        self.plugin.Preflight.on_exported(path, "First model")
+        run()
+        self.send(cmd="preflight")
+        self.plugin.Preflight.on_exported(path, "Second model")
+        self.assertEqual(self.send(cmd="preflight"), [])  # the new G-code has not been read yet
+        run(1)
+        self.send(cmd="preflight")
+        self.send(cmd="preflight")  # refresh again before the first report for this export returns
+        run(2)
+        run(1)
+        run()
+        reports = [m["report"]["file"] for m in self.page.posted if m["cmd"] == "preflight"]
+        self.assertEqual(reports, ["Second model"])
+
+    def test_preflight_compares_slices_for_the_same_plate(self):
+        import test_gcode
+
+        def slice_plate(path, model, name, grams, speed):
+            lines = test_gcode.fake_gcode(used_g=grams, speed=speed, config={"print_settings_id": name})
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines))
+            self.plugin.Preflight.on_exported(path, model)
+            return self.last("preflight", self.send(cmd="preflight"))["report"]
+
+        plate = os.path.join(self.data, ".12.0.gcode")
+        other = os.path.join(self.data, ".12.1.gcode")
+        self.assertIsNone(slice_plate(plate, "Model", "Original", 10, 200)["comparison"])
+        self.assertIsNone(slice_plate(other, "Model", "Unrelated", 30, 300)["comparison"])
+        after = slice_plate(plate, "Model", "FilaForge", 8, 100)
+        pair = after["comparison"]
+        self.assertEqual((pair["previous"]["process"], pair["current"]["process"]), ("Original", "FilaForge"))
+        self.assertEqual((pair["previous"]["filament_g"], pair["current"]["filament_g"]), (10, 8))
+        self.assertEqual((pair["previous"]["peak_flow"], pair["current"]["peak_flow"]), (18, 9))
+        refreshed = self.last("preflight", self.send(cmd="preflight"))["report"]
+        self.assertEqual(refreshed["comparison"], pair)
+        self.assertIsNone(slice_plate(plate, "Another project", "Original", 4, 100)["comparison"])
+
+    def test_preflight_cannot_apply_a_plan_after_a_new_slice(self):
+        import test_gcode
+
+        path = os.path.join(self.data, "plate.gcode")
+        lines = test_gcode.fake_gcode(config={"filament_settings_id": '"Generic PLA @K1C-all"',
+                                             "print_settings_id": '"0.20mm Standard @Creality K1C"'})
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        self.plugin.Preflight.on_exported(path)
+        report = self.last("preflight", self.send(cmd="preflight"))["report"]
+        self.last("preflight_preview", self.send(cmd="preflight_process", generation=report["generation"]))
+        self.plugin.Preflight.on_exported(path)
+        result = self.last("error", self.send(cmd="preflight_process_confirm", generation=report["generation"]))
+        self.assertEqual(result["message"], "pf_preview_stale")
+        self.assertFalse(self.orca.reloads)
+        self.assertFalse(self.orca.selected)
 
     def test_calib_target(self):
         self.send(cmd="init")

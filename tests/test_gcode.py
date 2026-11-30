@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from filaforge.core import gcode, preflight  # noqa: E402
+from filaforge.core import gcode, preflight, process  # noqa: E402
 
 AREA = math.pi * (1.75 / 2) ** 2
 
@@ -94,6 +94,15 @@ class PreflightTests(unittest.TestCase):
     def codes(self, report):
         return {f["code"]: f for f in report["findings"]}
 
+    def test_recalculation_preserves_u1_process_variants(self):
+        config = {"layer_height": "0.2", "inner_wall_line_width": "0.45",
+                  "inner_wall_speed": "100,600,250,600,100,600,250,600",
+                  "outer_wall_line_width": "0.42", "outer_wall_speed": "200,500"}
+        changes = process.fit_overrides(config, 0.4, 20, "PLA", "", {}, None)
+        preset = process.preset("U1", "Test FF", ["Snapmaker U1"], changes)
+        self.assertEqual(preset["inner_wall_speed"], "100,245,245,245,100,245,245,245")
+        self.assertEqual(preset["outer_wall_speed"], "200,265")
+
     def test_flow_over_measured(self):
         r = gcode.parse(fake_gcode(speed=200.0, infill_speed=300.0))      # 18 and 27 mm³/s
         found = self.codes(preflight.check(r, {"cls": "PLA", "measured_mvs": 20.0}))
@@ -110,6 +119,25 @@ class PreflightTests(unittest.TestCase):
         r = gcode.parse(fake_gcode(speed=250.0))                            # 22.5 of 24
         found = self.codes(preflight.check(r, {"cls": "PLA"}))
         self.assertEqual(found["flow_at_limit"]["test"], "mvs")
+
+    def test_flow_uses_selected_extruder_and_its_filament_diameter(self):
+        second_area = math.pi * (2.85 / 2) ** 2
+        lines = ["M83", ";LAYER_CHANGE", ";TYPE:Outer wall",
+                 "G1 X100 E%.6f F6000" % (5 / AREA),
+                 "T1", "G1 X110 E%.6f F6000" % (2.5 / second_area),
+                 "; filament used [g] = 20, 2", ";CONFIG_BLOCK_START",
+                 "; filament_diameter = 1.75,2.85", "; filament_max_volumetric_speed = 10,40",
+                 ";CONFIG_BLOCK_END"]
+        result = gcode.parse(lines)
+
+        first = preflight.check(result, {"extruder": 0, "measured_mvs": 10})
+        self.assertEqual(first["findings"], [])
+        self.assertEqual(first["roles"]["outer_wall"]["p99_flow"], 5)
+        second = preflight.check(result, {"extruder": 1, "measured_mvs": 20})
+        finding = self.codes(second)["flow_over_measured"]
+        self.assertEqual(finding["vars"]["share"], "100")
+        self.assertEqual(second["roles"]["outer_wall"]["p99_flow"], 25)
+        self.assertEqual(result.filament_used()[1], 22)
 
     def test_profile_behind_and_accept(self):
         r = gcode.parse(fake_gcode(speed=250.0, config={"filament_flow_ratio": "0.98", "pressure_advance": "0.04",

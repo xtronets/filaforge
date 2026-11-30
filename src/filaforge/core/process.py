@@ -172,6 +172,27 @@ def fit(config, nozzle, max_volumetric_speed, material, product="", machine=None
     return changes
 
 
+def fit_overrides(config, nozzle, limit, material, product, machine, table):
+    """Calculate overrides while keeping separate settings for Orca's extruder variants."""
+    keys = SPEEDS.keys() | set(ACCELERATIONS)
+    variants = {key: config[key].split(",") for key in keys
+                if isinstance(config.get(key), str) and "," in config[key]}
+    overrides = {}
+    for index in range(max(map(len, variants.values()), default=1)):
+        selected = dict(config)
+        selected.update({key: values[min(index, len(values) - 1)] for key, values in variants.items()})
+        for change in fit(selected, nozzle, limit, material, product, machine, "standard", table):
+            key = change["key"]
+            if key in variants:
+                if index < len(variants[key]):
+                    values = overrides.setdefault(key, variants[key].copy())
+                    values[index] = str(change["new"])
+            elif index == 0:
+                overrides[key] = change["new"]
+    return [{"key": key, "new": ",".join(value) if isinstance(value, list) else value}
+            for key, value in overrides.items()]
+
+
 def describe(reason):
     """English words for a reason (tests, logs); the page words them itself."""
     code = reason["code"]

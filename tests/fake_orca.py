@@ -131,12 +131,19 @@ def install(filament_presets, user_file=""):
     box = lambda x, y: types.SimpleNamespace(bounding_box=lambda: types.SimpleNamespace(defined=True, size=[x, y, 10]))
     orca.plate = [box(25, 30), box(18, 18)]
     model = types.SimpleNamespace(objects=lambda: list(orca.plate))
+    def select_process(name):
+        preset = bundle.prints.find_preset(name)
+        if preset is None:
+            raise ValueError(name)
+        bundle.prints.selected = bundle.prints.presets.index(preset)
+        orca.selected.append(name)
+
     orca.host = types.SimpleNamespace(preset_bundle=lambda: bundle, model=lambda: model,
                                       preset=types.SimpleNamespace(bundles=types.SimpleNamespace(
                                           reload_local=reload_local, list_ids=lambda: ["filaforge"]),
                                           process=types.SimpleNamespace(
                                               begin_update=lambda name="": types.SimpleNamespace(
-                                                  commit=lambda: orca.selected.append(name)))))
+                                                  commit=lambda: select_process(name)))))
     orca.selected = []
     sys.modules["orca"] = orca
     sys.modules["orca.pages"] = pages

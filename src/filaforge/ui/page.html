@@ -421,10 +421,22 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
   <div class="body">
     <div class="note" data-t="pf_note"></div>
     <div id="pf-head" class="pf-head"></div>
+    <details id="pf-comparison" open hidden>
+      <summary data-t="pf_compare"></summary>
+      <table id="pf-compare-table" class="pf-flow"></table>
+    </details>
+    <div id="pf-process-preview" class="cause" hidden>
+      <div id="pf-preview-title" class="name"></div>
+      <table id="pf-preview-table" class="pf-flow"></table>
+      <div class="go">
+        <button id="btn-pf-confirm" data-t="pf_confirm"></button>
+        <button id="btn-pf-cancel" class="secondary" data-t="cancel"></button>
+      </div>
+    </div>
     <div class="df-plan" id="pf-list"></div>
     <details id="pf-flow-box" hidden><summary data-t="pf_flow"></summary><table class="pf-flow" id="pf-flow"></table><div class="pf-legend" id="pf-legend"></div></details>
   </div>
-  <div class="foot"><button class="secondary" id="btn-pf-again" data-t="pf_again" style="margin-right:auto"></button><button class="secondary" data-close data-t="close"></button></div>
+  <div class="foot"><button class="secondary" id="btn-pf-again" data-t="pf_again" style="margin-right:auto"></button><button id="btn-pf-undo" class="secondary" data-t="pf_undo" hidden></button><button class="secondary" data-close data-t="close"></button></div>
 </dialog>
 
 <dialog id="dlg-review">
@@ -484,7 +496,16 @@ const T = {
     pf_peak: 'Szczyt przepływu', pf_measured_short: 'zmierzone {v}', pf_flow: 'Przepływ według rodzaju ruchu (mm³/s)',
     pf_role: 'Ruch', pf_share: 'Czasu', pf_mean: 'Średnio', pf_fix: 'Popraw', pf_applied: 'Zapisane w {names}. Potnij ponownie, żeby sprawdzić.',
     pf_lv_stop: 'krytyczne', pf_lv_warn: 'ostrzeżenie', pf_lv_info: 'informacja',
-    pf_process: 'Przelicz proces i użyj', pf_process_busy: 'Przeliczam…',
+    pf_process: 'Podgląd zmian procesu',
+    pf_source_process: 'Proces z G-code', pf_read_at: 'Odczytano G-code',
+    pf_compare: 'Porównanie ostatnich cięć tej płyty', pf_previous: 'Poprzednio', pf_current: 'Teraz',
+    pf_delta: 'Zmiana', pf_same: 'Bez zmian', pf_compare_peak: 'Najwyższe p99 przepływu',
+    pf_preview: 'Podgląd zmian: {base} → {name}', pf_confirm: 'Zapisz i wybierz proces',
+    pf_no_changes: 'Proces nie wymaga zmian przy tym limicie.', pf_undo: 'Wróć do poprzedniego procesu',
+    pf_undo_ok: 'Przywrócono proces „{name}”. Potnij model ponownie.',
+    pf_undo_failed: 'OrcaSlicer nie przywrócił procesu „{name}”.',
+    pf_undo_stale: 'Aktywny proces lub drukarka zmieniły się. Wybierz poprzedni proces w Orce.',
+    pf_preview_stale: 'Podgląd stracił aktualność. Odśwież kontrolę i otwórz podgląd ponownie.',
     pf_process_done: 'Proces „{name}” przeliczony dla {lim} mm³/s ({n} zmian).',
     pf_selected: 'Proces „{name}” jest wybrany w Orce. Potnij ponownie: Kontrola sprawdzi wynik.',
     pf_select_hand: 'Proces „{name}” jest zapisany, ale Orka nie dała go wybrać z wtyczki. Wybierz go w Przygotuj → Proces i potnij ponownie.',
@@ -793,7 +814,16 @@ const T = {
     pf_peak: 'Peak flow', pf_measured_short: 'measured {v}', pf_flow: 'Flow by feature (mm³/s)',
     pf_role: 'Feature', pf_share: 'Time', pf_mean: 'Mean', pf_fix: 'Fix', pf_applied: 'Saved in {names}. Slice again to check.',
     pf_lv_stop: 'critical', pf_lv_warn: 'warning', pf_lv_info: 'info',
-    pf_process: 'Recalculate the process and use it', pf_process_busy: 'Recalculating…',
+    pf_process: 'Preview process changes',
+    pf_source_process: 'Process from G-code', pf_read_at: 'G-code read at',
+    pf_compare: 'Compare the last two slices of this plate', pf_previous: 'Previous', pf_current: 'Current',
+    pf_delta: 'Change', pf_same: 'Unchanged', pf_compare_peak: 'Highest p99 flow',
+    pf_preview: 'Preview changes: {base} → {name}', pf_confirm: 'Save and select process',
+    pf_no_changes: 'This process needs no changes at this limit.', pf_undo: 'Return to previous process',
+    pf_undo_ok: 'Restored process “{name}”. Slice the plate again.',
+    pf_undo_failed: 'OrcaSlicer could not restore process “{name}”.',
+    pf_undo_stale: 'The active printer or process has changed. Select the previous process in OrcaSlicer.',
+    pf_preview_stale: 'The preview is out of date. Refresh the check and open a new preview.',
     pf_process_done: 'Process “{name}” recalculated for {lim} mm³/s ({n} changes).',
     pf_selected: 'Process “{name}” is selected in OrcaSlicer. Slice again: the Check will see the result.',
     pf_select_hand: 'Process “{name}” is saved, but OrcaSlicer did not let the plugin select it. Pick it in Prepare → Process and slice again.',
@@ -1866,7 +1896,7 @@ document.body.addEventListener('click', e => {
   if (b) setEnclosed(b.dataset.enclosed === '1');
 });
 $('btn-defects').addEventListener('click', dfOpen);
-const PF = {report: null};
+const PF = {report: null, preview: null, previous: '', busy: false};
 function openCalibFor(filament, test) {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   send({cmd: 'calib_target', filament: filament || '', test});
@@ -1897,8 +1927,53 @@ function pfCell(flow, lim, cap) {
   if (flow >= lim * 0.9) return 'near';
   return cap && flow >= cap * 0.97 ? 'capped' : '';
 }
+function pfProcessName(name) { return name ? name.replace(/^_local\/[^/]+\//, '') : '–'; }
+function renderSliceComparison(comparison) {
+  $('pf-comparison').hidden = !comparison;
+  if (!comparison) return;
+  const {previous, current} = comparison;
+  const rows = [['pf_source_process', 'process', pfProcessName],
+    ['pf_time', 'time', v => fmtExact(v) + ' s', 0],
+    ['pf_used', 'filament_g', v => fmtExact(v) + ' g', 2],
+    ['pf_compare_peak', 'peak_flow', v => fmtExact(v) + ' mm³/s', 2]];
+  $('pf-compare-table').innerHTML = '<tr><th></th>' +
+    ['pf_previous', 'pf_current', 'pf_delta'].map(key => '<th>' + esc(t(key)) + '</th>').join('') + '</tr>' +
+    rows.map(([label, key, format, digits]) => {
+      const before = previous[key], after = current[key];
+      let change = '–';
+      if (before != null && after != null) {
+        if (digits == null) change = pfProcessName(before) === pfProcessName(after) ? t('pf_same') : '–';
+        else {
+          const delta = Number((after - before).toFixed(digits));
+          change = delta ? (delta > 0 ? '+' : '−') + format(Math.abs(delta)) : t('pf_same');
+        }
+      }
+      return '<tr>' + [t(label), before == null ? '–' : format(before), after == null ? '–' : format(after), change]
+        .map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>';
+    }).join('');
+}
+function renderProcessPreview() {
+  const p = PF.preview;
+  $('pf-process-preview').hidden = !p;
+  $('btn-pf-undo').hidden = !PF.previous;
+  $('btn-pf-undo').disabled = PF.busy;
+  $('btn-pf-undo').title = pfProcessName(PF.previous);
+  if (!p) return;
+  $('pf-preview-title').textContent = t('pf_preview', {base: pfProcessName(p.base), name: p.name});
+  $('btn-pf-confirm').hidden = !p.changes.length;
+  $('btn-pf-confirm').disabled = PF.busy;
+  $('btn-pf-cancel').disabled = PF.busy;
+  const display = v => String(v ?? '–').split(',').map(x => fmtExact(x.trim())).join(' / ');
+  $('pf-preview-table').innerHTML = p.changes.length ?
+    '<tr><th></th><th>' + esc(t('pf_previous')) + '</th><th>' + esc(t('new')) + '</th></tr>' +
+    p.changes.map(c => '<tr>' + [dfLabel(c.key), display(c.before), display(c.new)]
+      .map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') :
+    '<tr><td>' + esc(t('pf_no_changes')) + '</td></tr>';
+}
 function renderPreflight() {
   const r = PF.report;
+  renderSliceComparison(r && r.comparison);
+  renderProcessPreview();
   if (!r) {
     $('pf-head').innerHTML = '';
     $('pf-list').innerHTML = `<div class="pf-ok">${esc(t('pf_none'))}</div>`;
@@ -1907,9 +1982,12 @@ function renderPreflight() {
   }
   $('pf-head').innerHTML = [
     [t('pf_file'), r.file], [t('pf_filament'), (r.filaments || []).length ? r.filaments.map(f => f.label + (r.filaments.length > 1 ? ` (${fmtExact(f.grams)} g)` : '')).join(', ') : (r.filament_label || '–')],
+    [t('pf_source_process'), r.process ? r.process.replace(/^_local\/[^/]+\//, '') : '–'],
+    [t('pf_read_at'), r.at ? new Date(r.at * 1000).toLocaleTimeString() : '–'],
     [t('pf_time'), fmtDur(r.time)],
     [t('pf_used'), r.filament_g != null ? fmtExact(r.filament_g) + ' g' : '–'], [t('pf_layers'), r.layers],
-    [t('pf_peak'), fmtExact(r.peak_flow) + ' mm³/s' + (r.measured_mvs ? ' / ' + t('pf_measured_short', {v: fmtExact(r.measured_mvs)}) : '')],
+    [t('pf_peak') + ((r.filaments || []).length > 1 && r.filament_label ? ' (' + r.filament_label + ')' : ''),
+      fmtExact(r.peak_flow) + ' mm³/s' + (r.measured_mvs ? ' / ' + t('pf_measured_short', {v: fmtExact(r.measured_mvs)}) : '')],
   ].map(([k, v]) => `<span>${esc(k)}: <b>${esc(String(v))}</b></span>`).join('');
   const f = r.findings || [];
   $('pf-list').innerHTML = f.length ? f.map((x, i) => {
@@ -1942,11 +2020,31 @@ function renderPreflight() {
 }
 $('btn-preflight').addEventListener('click', () => { renderPreflight(); $('dlg-preflight').showModal(); send({cmd: 'preflight'}); });
 $('btn-pf-again').addEventListener('click', () => send({cmd: 'preflight'}));
+$('btn-pf-cancel').addEventListener('click', () => { PF.preview = null; renderProcessPreview(); });
+$('btn-pf-confirm').addEventListener('click', () => {
+  if (!PF.preview || PF.busy) return;
+  PF.busy = true;
+  renderProcessPreview();
+  send({cmd: 'preflight_process_confirm', generation: PF.preview.generation});
+});
+$('btn-pf-undo').addEventListener('click', () => {
+  if (PF.busy) return;
+  PF.busy = true;
+  PF.preview = null;
+  renderProcessPreview();
+  send({cmd: 'preflight_process_undo'});
+});
 $('pf-list').addEventListener('click', e => {
   const b = e.target.closest('[data-pf]'), tb = e.target.closest('[data-pf-test]');
   if (tb) { openCalibFor(PF.report.filament, tb.dataset.pfTest); return; }
   const pb = e.target.closest('[data-pf-process]');
-  if (pb) { pb.disabled = true; pb.textContent = t('pf_process_busy'); send({cmd: 'preflight_process'}); return; }
+  if (pb) {
+    if (PF.busy || !PF.report) return;
+    PF.busy = true;
+    pb.disabled = true;
+    send({cmd: 'preflight_process', generation: PF.report.generation});
+    return;
+  }
   const ab = e.target.closest('[data-pf-accept]');
   if (ab && PF.report) {
     const x = PF.report.findings[+ab.dataset.pfAccept];
@@ -2185,15 +2283,28 @@ function onMessage(m) {
       break;
     case 'preflight':
       PF.report = m.report;
+      if (PF.preview && (!m.report || PF.preview.generation !== m.report.generation)) PF.preview = null;
       pfBadge();
       if ($('dlg-preflight').open) renderPreflight();
+      break;
+    case 'preflight_preview':
+      PF.busy = false;
+      if (PF.report && m.generation === PF.report.generation) {
+        PF.preview = m;
+        renderPreflight();
+        $('pf-process-preview').scrollIntoView({block: 'nearest'});
+      }
       break;
     case 'preflight_process':
       if (m.saved) S.saved = m.saved;
       toast(t('pf_process_done', {name: m.name, n: m.changes, lim: fmtExact(m.limit)}));
       break;
     case 'preflight_selected':
-      toast(t(m.ok ? 'pf_selected' : 'pf_select_hand', {name: m.name}), !m.ok);
+      PF.busy = false;
+      PF.preview = null;
+      if (m.previous !== undefined) PF.previous = m.previous;
+      toast(t(m.undo ? (m.ok ? 'pf_undo_ok' : 'pf_undo_failed') : (m.ok ? 'pf_selected' : 'pf_select_hand'),
+        {name: pfProcessName(m.name)}), !m.ok);
       if ($('dlg-preflight').open) renderPreflight();
       break;
     case 'preflight_accepted':
@@ -2246,6 +2357,12 @@ function onMessage(m) {
       renderHistoryDiff(m);
       break;
     case 'error': {
+      if (m.where && m.where.startsWith('preflight_process')) {
+        PF.busy = false;
+        if (m.message === 'pf_preview_stale') PF.preview = null;
+        if (m.message === 'pf_undo_stale') PF.previous = '';
+        if ($('dlg-preflight').open) renderPreflight();
+      }
       busy($('btn-research'), false); busy($('btn-make-preset'), false); busy($('btn-process-save'), false);
       const msg = T[L][m.message] ? t(m.message) : m.message;
       if (m.where === 'spoolman_list') { $('spool-note').textContent = msg; renderSpools(); }
