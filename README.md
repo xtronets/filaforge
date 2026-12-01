@@ -20,32 +20,18 @@ i z Twoich własnych pomiarów. Przy każdej wartości widać, skąd pochodzi i 
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
-## Nowość w 0.9.0: kontrola przed wydrukiem
+## Nowości w 0.9.2
 
-FilaForge sprawdza teraz pocięty G-code, zanim wyślesz go do drukarki. Po każdym cięciu w Orce czyta plik
-w tle i porównuje go z Twoimi pomiarami, presetem i szpulą. Na przycisku **Kontrola** pojawia się liczba
-uwag, a każdą poprawiasz jednym kliknięciem.
+- **Kontrola każdego filamentu.** W raporcie wybierasz filament i widzisz jego przepływ, retrakcje i udział
+  w pierwszej warstwie. Poprawki wymagają aktualnego raportu oraz zgodnego filamentu, drukarki i procesu.
+- **Pomiary dla Twojej drukarki.** FilaForge dobiera kalibrację według dokładnej nazwy modelu lub presetu
+  drukarki i średnicy dyszy. Przeliczanie procesu zachowuje oddzielne ustawienia wariantów ekstruderów.
+- **Spoolman.** Gdy FilaForge nie rozpozna założonej szpuli, stan filamentu w raporcie jest nieznany.
+  Zapis ustawień używa wartości zatwierdzonych w podglądzie dla wybranego filamentu i sekcji.
+- **Pięć nowych języków.** Niemiecki, czeski, słowacki, ukraiński i francuski. Język wybierzesz w ustawieniach
+  lub automatycznie według języka systemu.
 
-- **Profil a Twoje pomiary.** Gdy preset ma inne wartości niż zmierzyłeś (przepływ, flow ratio, pressure
-  advance, temperatury, retrakcja), FilaForge pokazuje różnice, a **Popraw** zapisuje je w presecie FF.
-- **Przepływ według rodzaju ruchu.** Tabela ściany, wypełnienia, mostów i nawisów ze średnią, p95 i p99.
-  Czerwony: ponad limit filamentu, pomarańczowy: na granicy, niebieski: ruchy hamowane przez zbyt niski limit
-  presetu, choć filament stopi więcej.
-- **Przelicz proces i użyj.** Dopasowuje proces, którym cięto, do limitu przepływu filamentu (jak „Proces
-  druku dla filamentu”), zapisuje go jako proces FF i od razu wybiera w Orce. Potnij ponownie i uwagi znikną.
-- **Limit jest sprawdzony.** Druk na granicy presetu, który znasz z testu, potwierdzasz jednym kliknięciem
-  zamiast wracać do kalibracji. **Wpisz wynik testu** otwiera kalkulator pomiarów tego filamentu.
-- **Szpula ze Spoolmana.** Ostrzega, gdy na szpuli zostało za mało filamentu na ten wydruk albo na styk.
-- **Retrakcje i brzeg.** Za dużo retrakcji na warstwę przy PETG, TPU i PA oraz duża pierwsza warstwa ABS,
-  ASA, PC i PA bez brzegu.
-- **Kilka filamentów naraz** (np. Snapmaker U1): zużycie każdego i kontrola tego, który drukuje najwięcej.
-- **Dane filamentów zapamiętane na pół roku.** Ponowne otwarcie filamentu nie łączy się z internetem.
-  Przycisk **Odśwież z internetu** pobiera dane od nowa.
-- **Poprawka błędu „Local bundle contains an invalid preset”** przy kolorze filamentu (Orka 2.5 nie
-  przyjmuje `filament_colour` w presecie).
-
-Wcześniej (0.8.0): 15 defektów wydruku, historia napraw, testy kalibracyjne i chłodzenie pod materiał.
-Szczegóły w sekcji [Kontrola przed wydrukiem](#kontrola-przed-wydrukiem).
+Zobacz [wydanie 0.9.2](https://github.com/xtronets/filaforge/releases/tag/v0.9.2) i [pełny changelog](CHANGELOG.md).
 
 ## Spis treści
 
@@ -93,8 +79,8 @@ Szczegóły w sekcji [Kontrola przed wydrukiem](#kontrola-przed-wydrukiem).
 - **Liczy proces druku dopasowany do filamentu**: prędkości obniżone do maks. przepływu, zwyczaje materiału,
   mosty, przyspieszenia, limity drukarki i warianty dla małych detali.
 - **Sprawdza pocięty G-code przed wydrukiem**: przepływ każdego rodzaju ruchu, zgodność presetu z Twoimi
-  pomiarami, filament na szpuli, retrakcje i brzeg. Każdą uwagę poprawia jednym kliknięciem, a proces potrafi
-  przeliczyć i od razu wybrać w Orce.
+  pomiarami, filament na szpuli, retrakcje i brzeg. W raporcie możesz przełączać użyte filamenty, zastosować
+  dostępne poprawki, a także przeliczyć i wybrać proces w Orce.
 - **Diagnozuje 15 defektów wydruku**: nitkowanie, pierwszą warstwę, rozwarstwianie, wymiary, nad- i
   niedoekstruzję, nawisy i mosty, podnoszące się rogi, szew i pryszcze, ghosting, dziury na górze, szczeliny
   przy ścianach, zawijanie krawędzi, podpory i przesunięcie warstw. Ustawia przyczyny według materiału,
@@ -108,7 +94,7 @@ Szczegóły w sekcji [Kontrola przed wydrukiem](#kontrola-przed-wydrukiem).
   nieaktualne po aktualizacji Orki. Ręczne zmiany zrobione w Orce przenosi do Twoich pomiarów.
 - **Ma historię zmian**: przed każdym nadpisaniem albo usunięciem presetu FF zachowuje poprzednią wersję,
   którą możesz porównać i przywrócić.
-- **Ma interfejs po polsku i po angielsku**, w jasnym i ciemnym motywie Orki.
+- **Ma interfejs w siedmiu językach**, w jasnym i ciemnym motywie Orki.
 - **Działa też bez internetu**: korzysta wtedy z presetów Orki, Twoich pomiarów i zapisanych wcześniej odpowiedzi.
 
 ## Skąd bierze dane
@@ -215,8 +201,9 @@ Potem sprawdza:
 | Dużo retrakcji | PETG, TPU, PA ponad próg na warstwę | **Popraw**: omijanie ścian przy przejazdach |
 | Pierwsza warstwa bez brzegu | ABS, ASA, PC, PA z dużą pierwszą warstwą | **Popraw**: brzeg zewnętrzny |
 
-Twoje presety zostają nietknięte: poprawki idą do presetów i procesów FF. Po poprawce wybierz preset FF
-(proces FF wybiera się sam), potnij ponownie i kliknij **Sprawdź ponownie**.
+W wydruku wielomateriałowym wybierz filament w raporcie, aby zobaczyć jego wyniki. FilaForge sprawdza aktualność
+raportu i zgodność filamentu, drukarki i procesu przed poprawką lub potwierdzeniem limitu. Poprawki zapisują się
+w presetach i procesach FF. Po zastosowaniu poprawki potnij płytę ponownie i sprawdź nowy raport.
 
 ## Defekty wydruku
 
@@ -357,7 +344,7 @@ nazwie istnieje już dla innej drukarki, do nazwy dochodzi model w nawiasie, np.
 | Ustawienie | Opis |
 |---|---|
 | Adres Spoolmana | np. `http://192.168.1.2:7912`. Gdy pole jest puste, a masz Spoolera, użyty jest adres ze Spoolera. |
-| Język | Automatycznie (według języka systemu), polski albo angielski. |
+| Język | Automatycznie (według języka systemu) albo ręcznie: polski, angielski, niemiecki, czeski, słowacki, ukraiński lub francuski. Część szczegółowych opisów usterek jest po angielsku. |
 | Szukaj w internecie | Wyłączone = tylko presety Orki, Twoje pomiary i zapisane wcześniej odpowiedzi. |
 | Materiały (osobny przycisk) | Współczynniki i szacunki dla każdego materiału, zob. [Zwyczaje materiałów](#zwyczaje-materiałów). |
 

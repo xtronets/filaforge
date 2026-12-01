@@ -20,33 +20,18 @@ measurements. Every value shows where it came from and how sure it is.
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
-## New in 0.9.0: the pre-flight check
+## New in 0.9.2
 
-FilaForge now checks the sliced G-code before you send it to the printer. After every slice it reads the file
-in the background and compares it with your measurements, the preset and the spool. The **Check** button shows
-how many findings there are, and each one is fixed in one click.
+- **Pre-flight checks for every filament.** Select a filament in the report to see its flow, retractions and
+  first-layer contribution. Applying fixes requires a current report and a matching filament, printer and process.
+- **Measurements for your printer.** FilaForge matches calibrations by exact printer model or preset name and
+  nozzle diameter. Recalculating a print process preserves separate settings for extruder variants.
+- **Spoolman.** If the loaded spool cannot be identified, the report marks remaining filament as unknown.
+  Spoolman writes use the values confirmed in the preview for the selected filament and section.
+- **Five new languages.** German, Czech, Slovak, Ukrainian and French. Select a language in Settings or use
+  automatic language detection.
 
-- **The profile against your measurements.** When the preset differs from what you measured (max flow, flow
-  ratio, pressure advance, temperatures, retraction), FilaForge shows the differences and **Fix** saves them in
-  an FF preset.
-- **Flow per kind of move.** A table of walls, infill, bridges and overhangs with mean, p95 and p99. Red: above
-  the filament's limit, orange: at it, blue: moves held back by a preset limit lower than the filament can melt.
-- **Recalculate the process and use it.** Fits the process you sliced with to the filament's flow limit (like
-  "Print process for this filament"), saves it as an FF process and selects it in OrcaSlicer. Slice again and
-  the findings are gone.
-- **The limit is checked.** A print at the preset's limit you know from a test is vouched for in one click
-  instead of a trip back to calibration. **Enter the test result** opens the measurements calculator.
-- **The Spoolman spool.** Warns when the spool has too little filament for the print, or just enough.
-- **Retractions and brim.** Too many retractions per layer for PETG, TPU and PA, and a large ABS, ASA, PC or PA
-  first layer without a brim.
-- **Several filaments** (e.g. Snapmaker U1): usage of each, and the check runs on the one that prints most.
-- **Filament data kept for half a year.** Opening a filament again needs no network. **Refresh from the
-  internet** fetches it anew.
-- **Fix for "Local bundle contains an invalid preset"** with a filament colour (OrcaSlicer 2.5 does not accept
-  `filament_colour` in a preset).
-
-Earlier (0.8.0): 15 print defects, fix history, calibration tests and cooling per material.
-Details in [The pre-flight check](#the-pre-flight-check).
+See the [0.9.2 release](https://github.com/xtronets/filaforge/releases/tag/v0.9.2) and the [full changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -91,8 +76,8 @@ Details in [The pre-flight check](#the-pre-flight-check).
   temperature and retraction tests it says how to read the result, works it out with the formulas from the
   OrcaSlicer wiki and puts it into your measurements.
 - **Checks the sliced G-code before printing**: the flow of every kind of move, the preset against your
-  measurements, filament on the spool, retractions and brim. Each finding is fixed in one click, and the process
-  can be recalculated and selected in OrcaSlicer for you.
+  measurements, filament on the spool, retractions and brim. You can switch between filaments in the report,
+  apply available fixes, and recalculate and select the process in OrcaSlicer.
 - **Diagnoses 15 print defects**: stringing, the first layer, layers splitting, dimensions, over- and
   under-extrusion, overhangs and bridges, lifting corners, seam and zits, ghosting, holes on top, gaps at the
   walls, curling edges, supports and layer shift. It orders the causes by material, settings and measurements,
@@ -108,7 +93,7 @@ Details in [The pre-flight check](#the-pre-flight-check).
   and restore.
 - **Calculates a print process for the filament**: speeds lowered to its max flow, material habits, bridges,
   accelerations, printer limits and a variant for small parts.
-- **Polish and English interface**, in OrcaSlicer's light and dark themes.
+- **Interface in seven languages**, in OrcaSlicer's light and dark themes.
 - **Works offline** with OrcaSlicer's presets, your measurements and answers fetched earlier.
 
 ## Where the data comes from
@@ -211,8 +196,9 @@ Then it checks:
 | Many retractions | PETG, TPU, PA over the per-layer threshold | **Fix**: avoid crossing walls on travel |
 | First layer without a brim | ABS, ASA, PC, PA with a large first layer | **Fix**: outer brim |
 
-Your own presets stay untouched: fixes go into FF presets and processes. After a fix pick the FF preset (the FF
-process is selected for you), slice again and click **Check again**.
+For a multi-material print, select a filament in the report to see its results. FilaForge checks that the report
+is current and that the filament, printer and process match before applying fixes or confirming the flow limit.
+Fixes are saved in FF presets and processes. After applying a fix, slice the plate again and check the new report.
 
 ## Print defects
 
@@ -353,7 +339,7 @@ already exists for another printer, the printer model is added in brackets, e.g.
 | Setting | Description |
 |---|---|
 | Spoolman address | e.g. `http://192.168.1.2:7912`. When empty and Spooler is installed, Spooler's address is used. |
-| Language | Automatic (system language), Polish or English. |
+| Language | Automatic (system language) or manual: Polish, English, German, Czech, Slovak, Ukrainian or French. Some detailed troubleshooting descriptions are in English. |
 | Search online | Off = only OrcaSlicer's presets, your measurements and answers fetched earlier. |
 | Materials (its own button) | Factors and estimates for each material, see [Material habits](#material-habits). |
 
