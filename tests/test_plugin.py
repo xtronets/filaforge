@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 import fake_orca
 import helpers
@@ -59,8 +60,10 @@ class PluginTests(unittest.TestCase):
         self.assertTrue(perms["threading"])
         self.assertIn("https://api.openfilamentdatabase.org", perms["network_http"])
         self.assertIn(os.path.join(self.data, "user"), perms["fs_readwrite"])    # where the bundle is written
+        self.assertIn(os.path.join(tempfile.gettempdir(), "orcaslicer_model", "*"), perms["fs_read"])
+        self.assertNotIn(tempfile.gettempdir(), perms["fs_read"])
         html = self.page.get_ui()
-        self.assertIn('"version": "0.9.2"', html)
+        self.assertIn('"version": "%s"' % self.plugin.VERSION, html)
         self.assertNotIn("/*BOOT*/null", html)
         self.assertNotIn("{{img:", html)
         self.assertIn('src="data:image/webp;base64,', html)
@@ -564,15 +567,40 @@ class PluginTests(unittest.TestCase):
         run()
         self.send(cmd="preflight")
         self.plugin.Preflight.on_exported(path, "Second model")
-        self.assertEqual(self.send(cmd="preflight"), [])  # the new G-code has not been read yet
+        pending = self.last("preflight", self.send(cmd="preflight"))
+        self.assertEqual(pending["status"], "reading")
+        self.assertIsNone(pending["report"])
         run(1)
         self.send(cmd="preflight")
         self.send(cmd="preflight")  # refresh again before the first report for this export returns
         run(2)
         run(1)
         run()
-        reports = [m["report"]["file"] for m in self.page.posted if m["cmd"] == "preflight"]
+        reports = [m["report"]["file"] for m in self.page.posted if m["cmd"] == "preflight" and m["report"]]
         self.assertEqual(reports, ["Second model"])
+
+    def test_preflight_refresh_retries_after_permission_grant(self):
+        import test_gcode
+
+        path = os.path.join(self.data, "plate.gcode")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(test_gcode.fake_gcode()))
+        original_read = self.plugin.gcode.read
+        with patch.object(self.plugin.gcode, "read",
+                          side_effect=[PermissionError("audit permission required"), original_read(path)]) as read:
+            self.plugin.Preflight.on_exported(path, "Plate")
+            denied = self.last("preflight", self.send(cmd="preflight"))
+            self.assertEqual(denied["status"], "permission")
+            self.assertIsNone(denied["report"])
+            self.assertEqual(read.call_count, 1)
+
+            retried = self.send(cmd="preflight", retry=True)
+            self.assertEqual(self.last("preflight", retried)["status"], "reading")
+            self.last("preflight_ready", retried)
+            report = self.last("preflight", self.send(cmd="preflight"))["report"]
+            self.assertEqual(report["file"], "Plate")
+            self.assertIsNone(report["comparison"])
+            self.assertEqual(read.call_count, 2)
 
     def test_preflight_compares_slices_for_the_same_plate(self):
         import test_gcode

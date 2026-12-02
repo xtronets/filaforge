@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.3
+
+### Polski
+
+- FilaForge prosi przy starcie o zapamiętywaną zgodę na odczyt folderu `orcaslicer_model` i jego podfolderów. Ta zgoda obejmuje nowe pliki podglądu G-code tworzone przez OrcaSlicera po kolejnych cięciach.
+- **Sprawdź ponownie** ponawia odczyt ostatniego G-code po odmowie dostępu lub błędzie odczytu. Po zatwierdzeniu zgody można sprawdzić tę samą płytę bez ponownego cięcia, o ile plik tymczasowy jest jeszcze dostępny.
+- Raport pokazuje, kiedy trwa odczyt i kiedy odczyt się nie powiódł. Nowe komunikaty są dostępne we wszystkich siedmiu językach interfejsu.
+
+### English
+
+- FilaForge requests a persistent read permission at startup for the `orcaslicer_model` folder and its subfolders. The grant covers new G-code preview files that OrcaSlicer creates on subsequent slices.
+- **Check again** retries the last G-code read after a permission denial or a read error. Once access is granted, you can check the same plate without slicing again while the temporary file is still available.
+- The report shows when a read is in progress or has failed. The new messages are available in all seven interface languages.
+
 ## 0.9.2
 
 ### Polski

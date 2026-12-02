@@ -22,7 +22,7 @@ from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 UI_LANGUAGES = ("pl", "en", "de", "cs", "sk", "uk", "fr")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
@@ -122,10 +122,11 @@ def request_permissions():
             o = origin(url if "://" in str(url) else "http://%s" % url) if url else ""
             if o and o not in network:
                 network.append(o)
-        # its own folder; the user preset folders its bundle lives in; Spooler's settings (the Spoolman address)
-        # and the temporary folder: OrcaSlicer writes the sliced G-code there, which the pre-flight check reads
+        # OrcaSlicer puts preview G-code in a project-specific subfolder of orcaslicer_model.
+        # A plain path grants access to that path only. The final "*" covers its descendants.
+        preview_files = os.path.join(tempfile.gettempdir(), "orcaslicer_model", "*")
         files = dict(fs_readwrite=[own_dir(), os.path.join(data_dir(), "user")],
-                     fs_read=[os.path.join(data_dir(), "orca_plugins", "config.json"), tempfile.gettempdir()])
+                     fs_read=[os.path.join(data_dir(), "orca_plugins", "config.json"), preview_files])
         try:
             request(threading=True, network_http=network, **files)
         except TypeError:       # an OrcaSlicer without some of these
@@ -759,6 +760,7 @@ class Preflight:
     at = 0.0
     generation = 0
     result_generation = 0
+    read_status = None
     comparison = None
     slices = {}             # preview path, printer and project -> latest summary
     listeners = []          # post functions of open pages
@@ -777,13 +779,16 @@ class Preflight:
         import time
         try:
             result = gcode.read(path)
+            status = None
         except OSError as error:
             log.info("pre-flight: %s not read: %s", path, error)
             result = None
+            status = "permission" if isinstance(error, PermissionError) else "unreadable"
         with cls.lock:
             if mine != cls.generation:
                 return          # a newer export came meanwhile
             cls.result, cls.path, cls.model, cls.at = result, path, model, time.time()
+            cls.read_status = status
             cls.result_generation = mine
             cls.comparison = None
             if result is not None:
@@ -940,19 +945,29 @@ class Tab:
 
     # -- pre-flight
     def on_preflight(self, data):
+        retry = None
         with Preflight.lock:
             if self.post not in Preflight.listeners:
                 Preflight.listeners.append(self.post)
             generation = Preflight.generation
             if generation != Preflight.result_generation:
+                self.reply("preflight", report=None, status="reading")
                 return  # the next completed export will notify the page
             result, path, model, at = Preflight.result, Preflight.path, Preflight.model, Preflight.at
             comparison = Preflight.comparison
             self.preflight_request += 1
             request = self.preflight_request
             if result is None:
-                self.reply("preflight", report=None)
-                return
+                status = Preflight.read_status
+                if data.get("retry") and path and status in ("permission", "unreadable"):
+                    Preflight.generation += 1
+                    retry = (path, Preflight.generation, model)
+                    status = "reading"
+                self.reply("preflight", report=None, status=status)
+        if retry is not None:
+            spawn(Preflight._read, *retry)
+        if result is None:
+            return
         bundle = orca.host.preset_bundle()
         primary = preflight_context(bundle, result)
         contexts = [primary if slot["extruder"] == primary["extruder"] else

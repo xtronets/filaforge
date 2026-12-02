@@ -498,6 +498,9 @@ const T = {
     pf: 'Kontrola', pf_title: 'Kontrola przed wydrukiem',
     pf_note: 'Po każdym pocięciu FilaForge czyta G-code, który Orka napisała, i porównuje go z Twoimi pomiarami, presetem i szpulą. Każde ostrzeżenie ma liczby, na których się opiera.',
     pf_none: 'Nic jeszcze nie pocięto. Potnij model w Orce, a wynik pojawi się tutaj.', pf_clean: 'Nic nie budzi zastrzeżeń: przepływ, szpula, retrakcje i pierwsza warstwa w normie.',
+    pf_reading: 'Odczytuję G-code…',
+    pf_permission: 'Orca wstrzymała odczyt G-code. Po zaakceptowaniu prośby o dostęp kliknij „Sprawdź ponownie”.',
+    pf_unreadable: 'Nie udało się odczytać G-code. Kliknij „Sprawdź ponownie”. Jeśli plik tymczasowy zniknął, potnij płytę ponownie.',
     pf_again: 'Sprawdź ponownie', pf_file: 'Plik', pf_filament: 'Filament', pf_time: 'Czas', pf_used: 'Zużycie', pf_layers: 'Warstwy',
     pf_peak: 'Szczyt przepływu', pf_measured_short: 'zmierzone {v}', pf_flow: 'Przepływ według rodzaju ruchu (mm³/s)',
     pf_role: 'Ruch', pf_share: 'Czasu', pf_mean: 'Średnio', pf_fix: 'Popraw', pf_applied: 'Zapisane w {names}. Potnij ponownie, żeby sprawdzić.',
@@ -822,6 +825,9 @@ const T = {
     pf: 'Check', pf_title: 'Pre-flight check',
     pf_note: 'After every slice FilaForge reads the G-code OrcaSlicer wrote and checks it against your measurements, the preset and the spool. Every warning shows the numbers it rests on.',
     pf_none: 'Nothing sliced yet. Slice a model in OrcaSlicer and the result shows up here.', pf_clean: 'Nothing to worry about: flow, spool, retractions and first layer are fine.',
+    pf_reading: 'Reading G-code…',
+    pf_permission: 'OrcaSlicer blocked the G-code read. After approving the access prompt, click “Check again”.',
+    pf_unreadable: 'Could not read the G-code. Click “Check again”. If the temporary file is gone, slice the plate again.',
     pf_again: 'Check again', pf_file: 'File', pf_filament: 'Filament', pf_time: 'Time', pf_used: 'Used', pf_layers: 'Layers',
     pf_peak: 'Peak flow', pf_measured_short: 'measured {v}', pf_flow: 'Flow by feature (mm³/s)',
     pf_role: 'Feature', pf_share: 'Time', pf_mean: 'Mean', pf_fix: 'Fix', pf_applied: 'Saved in {names}. Slice again to check.',
@@ -1931,7 +1937,7 @@ document.body.addEventListener('click', e => {
   if (b) setEnclosed(b.dataset.enclosed === '1');
 });
 $('btn-defects').addEventListener('click', dfOpen);
-const PF = {report: null, extruder: null, preview: null, previous: '', busy: false};
+const PF = {report: null, status: null, extruder: null, preview: null, previous: '', busy: false};
 function pfCurrent() {
   const report = PF.report;
   if (!report) return null;
@@ -2019,7 +2025,7 @@ function renderPreflight() {
   $('pf-spool-unknown').hidden = !r || !r.spool_unknown;
   if (!r) {
     $('pf-head').innerHTML = '';
-    $('pf-list').innerHTML = `<div class="pf-ok">${esc(t('pf_none'))}</div>`;
+    $('pf-list').innerHTML = `<div class="pf-ok">${esc(t(PF.status ? 'pf_' + PF.status : 'pf_none'))}</div>`;
     $('pf-flow-box').hidden = true;
     return;
   }
@@ -2065,7 +2071,7 @@ function renderPreflight() {
     }).join('');
 }
 $('btn-preflight').addEventListener('click', () => { renderPreflight(); $('dlg-preflight').showModal(); send({cmd: 'preflight'}); });
-$('btn-pf-again').addEventListener('click', () => send({cmd: 'preflight'}));
+$('btn-pf-again').addEventListener('click', () => send({cmd: 'preflight', retry: true}));
 $('pf-slot').addEventListener('change', () => {
   PF.extruder = +$('pf-slot').value;
   PF.preview = null;
@@ -2348,6 +2354,7 @@ function onMessage(m) {
     case 'preflight':
       if (!PF.report || !m.report || PF.report.generation !== m.report.generation) PF.extruder = null;
       PF.report = m.report;
+      PF.status = m.status || null;
       if (PF.preview && (!m.report || PF.preview.generation !== m.report.generation)) PF.preview = null;
       pfBadge();
       if ($('dlg-preflight').open) renderPreflight();

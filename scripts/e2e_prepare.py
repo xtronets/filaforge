@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 
 
 def main(data_dir, wheel, orca_version):
@@ -38,7 +39,9 @@ def main(data_dir, wheel, orca_version):
              "installed_version": version, "plugin_name": "FilaForge",
              # only what FilaForge asks for: anything more (an unexpected file or audit event) makes OrcaSlicer ask,
              # the self-test stops there and the job fails
-             "permissions": {"events": [], "fs_read": [os.path.join(data_dir, "orca_plugins", "config.json")],
+             "permissions": {"events": [],
+                             "fs_read": [os.path.join(data_dir, "orca_plugins", "config.json"),
+                                         os.path.join(tempfile.gettempdir(), "orcaslicer_model", "*")],
                              "fs_readwrite": [os.path.join(data_dir, "filaforge"), os.path.join(data_dir, "user")],
                              "full_access": False,
                              "network_http": ["https://api.openfilamentdatabase.org", "https://api.github.com",
