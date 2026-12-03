@@ -350,6 +350,16 @@ def _parse(lines, filament_diameter, klipper):
             relative_e = False
         elif head == "M83":
             relative_e = True
+        elif code.upper() == "G10":
+            # Bare G10 is firmware retract. Parameterized G10 can set offsets or temperatures.
+            if tool not in retracted:
+                out.retractions += 1
+                if started:
+                    layer.retractions += 1
+                    layer.tool_retractions[tool] = layer.tool_retractions.get(tool, 0) + 1
+            retracted.add(tool)
+        elif code.upper() == "G11":
+            retracted.discard(tool)
         elif len(head) > 1 and head[0] == "T" and head[1:].isdigit():
             tool = int(head[1:])
             out.tools.add(tool)

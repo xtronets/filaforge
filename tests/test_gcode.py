@@ -43,6 +43,17 @@ def fake_gcode(layers=5, speed=200.0, width=0.45, height=0.2, retract_per_layer=
 
 
 class GcodeTests(unittest.TestCase):
+    def test_firmware_retractions_are_counted_per_extruder(self):
+        lines = fake_gcode(retract_per_layer=45, config={"gcode_flavor": "klipper"})
+        lines = ["G10" if line.startswith("G1 E-") else "G11" if line.startswith("G1 E0.8") else line
+                 for line in lines]
+        lines[lines.index(";LAYER_CHANGE") + 1:lines.index(";LAYER_CHANGE") + 1] = ["T1", "G10 P0 X5"]
+        result = gcode.parse(lines)
+        self.assertEqual(result.retractions, 225)
+        self.assertEqual(result.layers[0].tool_retractions, {1: 45})
+        findings = preflight.check(result, {"cls": "PETG", "extruder": 1})["findings"]
+        self.assertIn("retractions", [finding["code"] for finding in findings])
+
     def test_flow_per_feature(self):
         r = gcode.parse(fake_gcode(speed=200.0, infill_speed=300.0))
         self.assertEqual(len(r.layers), 5)

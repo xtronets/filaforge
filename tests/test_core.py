@@ -357,6 +357,14 @@ class SpoolmanTests(unittest.TestCase):
         self.assertEqual(result["same"], ["nozzle_temperature_range_low"])
         self.assertFalse([c for c in calls[before:] if c[0] == "PATCH"])
 
+        values = {"nozzle_temperature_range_low": "210"}
+        expected = spoolman.settings_snapshot(spoolman.settings_of(fresh), "*", values)
+        fresh["extra"]["orca_settings"] = json.dumps({"*": {"nozzle_temperature_range_low": "205"}})
+        before = len(calls)
+        with self.assertRaisesRegex(spoolman.SpoolmanError, "^sp_plan_stale$"):
+            client.write_settings(46, "*", values, overwrite=list(values), expected=expected)
+        self.assertFalse([c for c in calls[before:] if c[0] == "PATCH"])
+
     def test_merge_model_section_wins(self):
         data = spoolman.settings_of(self.FILAMENT)
         r = spoolman.merge_settings(data, "K1C", {"filament_flow_ratio": "0.98", "pressure_advance": "0.05",
@@ -369,6 +377,12 @@ class SpoolmanTests(unittest.TestCase):
 
 
 class ProcessTests(unittest.TestCase):
+    def test_acceleration_floor_cannot_override_machine_limits(self):
+        config = {"outer_wall_acceleration": "3000", "travel_acceleration": "2000"}
+        changes = process.fit(config, 0.4, 20, "PLA", machine={"accel": 300, "travel_accel": 400})
+        actual = {change["key"]: change["new"] for change in changes}
+        self.assertEqual(actual, {"outer_wall_acceleration": 300, "travel_acceleration": 400})
+
     # OrcaSlicer's "0.20mm Standard @Creality K1C", as it resolves
     CONFIG = {"layer_height": "0.2", "initial_layer_print_height": "0.2", "line_width": "0.42",
               "outer_wall_line_width": "0.42", "inner_wall_line_width": "0.45", "sparse_infill_line_width": "0.45",

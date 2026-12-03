@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.4
+
+### Polski
+
+- Oba podglądy procesu grupują identyczne zmiany według numerów wariantów. W kontroli przed wydrukiem przyciski zapisu są pod tabelą.
+- Kalkulator i kontrola przed wydrukiem odrzucają nieaktualne podglądy procesu po zmianie drukarki lub ustawień bazowych.
+- Zapis do Spoolmana prosi o ponowne potwierdzenie, jeśli wartości z podglądu zmieniły się na serwerze.
+- Dla presetu powiązanego ze Spoolmanem można wskazać założoną szpulę. Raport porównuje jej pozostałą masę ze zużyciem filamentu w danym slocie. Wybór obowiązuje w bieżącej sesji.
+- Kontrola liczy retrakcje firmware `G10`/`G11` osobno dla każdego ekstrudera.
+- Limit przyspieszenia drukarki ma pierwszeństwo przed minimalnym przyspieszeniem stosowanym przez kalkulator.
+
+### English
+
+- Both process previews group identical changes by variant number. In preflight, the save controls sit below the table.
+- Both process planning paths reject stale previews when the printer or base settings change.
+- Spoolman writes require a new confirmation when previewed values have changed on the server.
+- For a Spoolman-linked preset, select the loaded spool to compare its remaining weight with the filament required by that slot. The selection applies to the current session.
+- Preflight counts firmware retractions (`G10`/`G11`) per extruder.
+- Printer acceleration limits take precedence over the planner’s minimum acceleration.
+
 ## 0.9.3
 
 ### Polski

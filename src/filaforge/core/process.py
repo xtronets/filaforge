@@ -160,11 +160,11 @@ def fit(config, nozzle, max_volumetric_speed, material, product="", machine=None
                 if new > ramp:
                     new = ramp
                     reasons.append({"code": "bridge_ramp", "speed": bridge, "seconds": BRIDGE_RAMP})
+        new = max(MIN_ACCEL if base >= MIN_ACCEL else base, new)
         cap = machine.get("travel_accel" if key == "travel_acceleration" else "accel")
         if cap and new > cap:
             new = cap
             reasons.append({"code": "machine", "cap": cap})
-        new = max(MIN_ACCEL if base >= MIN_ACCEL else base, new)
         new = int(math.floor(new / 100) * 100) if new >= 1000 else int(math.floor(new))
         if new < int(math.floor(base)):
             changes.append({"key": key, "group": "accel", "unit": "mm/s²", "base": round(base), "new": new,

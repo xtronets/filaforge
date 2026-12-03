@@ -7,6 +7,7 @@ twice. FilaForge only adds keys a section doesn't have: a value already there is
 """
 
 import json
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,6 +36,11 @@ NATIVE_KEYS = {"filament_density": "density", "filament_diameter": "diameter", "
 
 class SpoolmanError(Exception):
     pass
+
+
+def spool_weight(spool):
+    weight = (spool or {}).get("remaining_weight")
+    return weight if type(weight) in (int, float) and math.isfinite(weight) and weight >= 0 else None
 
 
 def base_url(url):
@@ -86,10 +92,11 @@ class Client:
         """[{id, remaining_weight, location}] of the filament's spools that are not archived."""
         out = []
         for sp in self.call("GET", "spool?filament.id=%d" % int(fid)) or []:
-            if sp.get("archived") or (sp.get("filament") or {}).get("id") not in (None, int(fid)):
+            if sp.get("archived") or (sp.get("filament") or {}).get("id") != int(fid):
                 continue
-            out.append({"id": sp.get("id"), "remaining_weight": sp.get("remaining_weight"),
-                        "location": sp.get("location") or ""})
+            if type(sp.get("id")) is int and sp["id"] > 0:
+                out.append({"id": sp["id"], "remaining_weight": spool_weight(sp),
+                            "location": sp.get("location") or ""})
         return out
 
     def ensure_field(self):
@@ -97,7 +104,7 @@ class Client:
         if FIELD not in fields:
             self.call("POST", "field/filament/%s" % FIELD, {"name": "Orca settings", "field_type": "text"})
 
-    def write_settings(self, fid, section, values, overwrite=()):
+    def write_settings(self, fid, section, values, overwrite=(), expected=None):
         """Add values ({OrcaSlicer key: text}) to the filament's section, keeping every key already there
         except those in overwrite whose value differs. Returns merge_settings' result (without "data")."""
         self.ensure_field()
@@ -105,6 +112,8 @@ class Client:
         data = settings_of(fresh)
         if data is None:
             raise SpoolmanError("the filament's %s field is not a JSON object; fix it in Spoolman first" % FIELD)
+        if expected is not None and settings_snapshot(data, section, values) != expected:
+            raise SpoolmanError("sp_plan_stale")
         result = merge_settings(data, section, values, overwrite)
         merged = result.pop("data")
         if result["added"] or result["replaced"]:
@@ -219,6 +228,13 @@ def merge_settings(data, section, values, overwrite=()):
         data.pop(section or "*", None)
     out["data"] = data
     return out
+
+
+def settings_snapshot(data, section, values):
+    """Values shown in a preview, with missing keys and printer overrides kept distinct."""
+    keys = values.keys() - NATIVE_KEYS.keys()
+    return {name: {key: value for key, value in (data.get(name) or {}).items() if key in keys}
+            for name in dict.fromkeys(("*", section))}
 
 
 def add_missing(data, section, values):

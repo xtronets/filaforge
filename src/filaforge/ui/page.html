@@ -246,6 +246,17 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 .cause table { width: auto; margin-top: 4px; }
 .cause td { padding: 1px 10px 1px 0; border: 0; font-size: 11.5px; }
 .cause td.n { font-family: var(--mono); text-align: right; }
+#pf-process-preview { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#pf-process-preview .name { overflow-wrap: anywhere; }
+#pf-process-preview .go { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; }
+.process-changes { width: 100%; }
+.process-changes .change-setting { color: var(--fg); font-size: inherit; text-align: left; vertical-align: top; }
+.process-changes .change-variants { color: var(--muted); text-align: left; }
+.process-changes .change-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.process-changes .change-value b { color: var(--tested); }
+.process-changes .change-group-start > * { border-top: 1px solid var(--border); }
+#pf-process-preview .process-changes { width: 100%; margin-top: 0; }
+#pf-process-preview .process-changes td, #pf-process-preview .process-changes th { padding: 5px 6px; }
 .pend { border: 1px solid color-mix(in srgb, var(--estimated) 50%, transparent); background: color-mix(in srgb, var(--estimated) 9%, var(--bg));
         border-radius: 9px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; }
 .pend span { flex: 1; min-width: 240px; }
@@ -379,7 +390,8 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
         <div id="p-plan" hidden style="margin-top:12px">
           <div class="note" id="p-variant-note" style="margin-bottom:8px"></div>
           <div class="warns" id="p-warn"></div>
-          <table><thead><tr><th data-t="setting"></th><th data-t="now"></th><th data-t="new"></th><th data-t="why"></th></tr></thead><tbody id="p-rows"></tbody></table>
+          <table class="process-changes"><thead><tr><th data-t="setting"></th><th id="p-variants-head" data-t="process_variants" hidden></th><th class="change-value" data-t="now"></th><th class="change-value" data-t="new"></th><th data-t="why"></th></tr></thead><tbody id="p-rows"></tbody></table>
+          <p id="p-variants-note" class="note" data-t="process_variants_note" hidden></p>
           <div class="field" style="margin-top:10px"><label data-t="process_name"></label><input id="p-name"></div>
           <div class="actions" style="margin-top:10px"><button id="btn-process-save" data-t="save_process"></button><span class="note" id="p-note"></span></div>
         </div>
@@ -426,13 +438,20 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
       <select id="pf-slot"></select>
     </label>
     <p id="pf-spool-unknown" class="note" data-t="pf_spool_unknown" hidden></p>
+    <div id="pf-spool-box" class="row" hidden>
+      <label id="pf-spool-choice" hidden><span data-t="pf_spool_loaded"></span>
+        <select id="pf-spool"></select>
+      </label>
+      <button id="pf-load-spools" class="secondary" data-t="pf_spool_load"></button>
+    </div>
     <details id="pf-comparison" open hidden>
       <summary data-t="pf_compare"></summary>
       <table id="pf-compare-table" class="pf-flow"></table>
     </details>
     <div id="pf-process-preview" class="cause" hidden>
       <div id="pf-preview-title" class="name"></div>
-      <table id="pf-preview-table" class="pf-flow"></table>
+      <table id="pf-preview-table" class="process-changes"></table>
+      <div id="pf-preview-variants-note" class="note" data-t="process_variants_note" hidden></div>
       <div class="go">
         <button id="btn-pf-confirm" data-t="pf_confirm"></button>
         <button id="btn-pf-cancel" class="secondary" data-t="cancel"></button>
@@ -497,7 +516,7 @@ const T = {
     pf_lim_measured: 'Twój pomiar', pf_lim_preset: 'z presetu, bez pomiaru',
     pf: 'Kontrola', pf_title: 'Kontrola przed wydrukiem',
     pf_note: 'Po każdym pocięciu FilaForge czyta G-code, który Orka napisała, i porównuje go z Twoimi pomiarami, presetem i szpulą. Każde ostrzeżenie ma liczby, na których się opiera.',
-    pf_none: 'Nic jeszcze nie pocięto. Potnij model w Orce, a wynik pojawi się tutaj.', pf_clean: 'Nic nie budzi zastrzeżeń: przepływ, szpula, retrakcje i pierwsza warstwa w normie.',
+    pf_none: 'Nic jeszcze nie pocięto. Potnij model w Orce, a wynik pojawi się tutaj.', pf_clean: 'Sprawdzone parametry nie budzą zastrzeżeń.',
     pf_reading: 'Odczytuję G-code…',
     pf_permission: 'Orca wstrzymała odczyt G-code. Po zaakceptowaniu prośby o dostęp kliknij „Sprawdź ponownie”.',
     pf_unreadable: 'Nie udało się odczytać G-code. Kliknij „Sprawdź ponownie”. Jeśli plik tymczasowy zniknął, potnij płytę ponownie.',
@@ -508,8 +527,13 @@ const T = {
     pf_process: 'Podgląd zmian procesu',
     pf_source_process: 'Proces z G-code', pf_read_at: 'Odczytano G-code',
     pf_compare: 'Porównanie ostatnich cięć tej płyty', pf_previous: 'Poprzednio', pf_current: 'Teraz',
+    process_variants: 'Warianty',
+    process_variants_note: 'Pokazano zmienione warianty. Numery odpowiadają ich kolejności w presecie Orki.',
     pf_slot: 'Filament {n} · {name} · uwagi: {count}',
     pf_spool_unknown: 'Stan szpuli nieznany. FilaForge nie zna szpuli założonej w drukarce.',
+    pf_spool_loaded: 'Założona szpula', pf_spool_load: 'Pobierz szpule ze Spoolmana',
+    pf_spool_none: 'Nie wskazano szpuli', pf_spool_empty: 'Brak dostępnych szpul tego filamentu',
+    process_plan_stale: 'Zmieniła się drukarka lub proces. Przelicz proces ponownie przed zapisem.',
     pf_flow_unknown: 'Brak danych o przepływie dla tego filamentu w odczytanym G-code.',
     sp_plan_stale: 'Podgląd zapisu stracił aktualność. Otwórz go ponownie.',
     fan_conflict: 'Minimalny nawiew przekracza maksymalny. Popraw wartości przed zapisem.',
@@ -824,7 +848,7 @@ const T = {
     pf_lim_measured: 'your measurement', pf_lim_preset: 'the preset’s, not measured',
     pf: 'Check', pf_title: 'Pre-flight check',
     pf_note: 'After every slice FilaForge reads the G-code OrcaSlicer wrote and checks it against your measurements, the preset and the spool. Every warning shows the numbers it rests on.',
-    pf_none: 'Nothing sliced yet. Slice a model in OrcaSlicer and the result shows up here.', pf_clean: 'Nothing to worry about: flow, spool, retractions and first layer are fine.',
+    pf_none: 'Nothing sliced yet. Slice a model in OrcaSlicer and the result shows up here.', pf_clean: 'No issues found among the checked parameters.',
     pf_reading: 'Reading G-code…',
     pf_permission: 'OrcaSlicer blocked the G-code read. After approving the access prompt, click “Check again”.',
     pf_unreadable: 'Could not read the G-code. Click “Check again”. If the temporary file is gone, slice the plate again.',
@@ -835,8 +859,13 @@ const T = {
     pf_process: 'Preview process changes',
     pf_source_process: 'Process from G-code', pf_read_at: 'G-code read at',
     pf_compare: 'Compare the last two slices of this plate', pf_previous: 'Previous', pf_current: 'Current',
+    process_variants: 'Variants',
+    process_variants_note: 'Only changed variants are shown. Numbers follow their order in the OrcaSlicer preset.',
     pf_slot: 'Filament {n} · {name} · findings: {count}',
     pf_spool_unknown: 'Spool weight is unknown. FilaForge does not know which spool is loaded.',
+    pf_spool_loaded: 'Loaded spool', pf_spool_load: 'Load spools from Spoolman',
+    pf_spool_none: 'No spool selected', pf_spool_empty: 'No spools available for this filament',
+    process_plan_stale: 'The printer or process has changed. Recalculate the process before saving.',
     pf_flow_unknown: 'No flow data for this filament in the parsed G-code.',
     sp_plan_stale: 'The Spoolman preview is out of date. Open a new preview.',
     fan_conflict: 'Minimum fan speed exceeds maximum fan speed. Correct the values before saving.',
@@ -1908,8 +1937,9 @@ $('f-brand').addEventListener('input', () => {
   productTimer = setTimeout(() => send({cmd: 'products', brand: $('f-brand').value.trim()}), 600);
 });
 $('btn-process-save').addEventListener('click', () => {
+  if (!S.plan) return;
   busy($('btn-process-save'), true);
-  send({cmd: 'process_save', base: S.plan.base, name: $('p-name').value.trim(), changes: S.plan.changes});
+  send({cmd: 'process_save', plan: S.plan.plan, name: $('p-name').value.trim()});
 });
 $('btn-settings').addEventListener('click', () => {
   $('s-spoolman').value = S.settings.spoolman_url || '';
@@ -1999,6 +2029,47 @@ function renderSliceComparison(comparison) {
         .map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>';
     }).join('');
 }
+function processValueGroups(previous, next) {
+  const parts = value => String(value ?? '').split(',').map(part => part.trim());
+  const before = parts(previous), after = parts(next);
+  const count = Math.max(before.length, after.length);
+  if (count === 1) return [{before: before[0], after: after[0], variants: []}];
+  const groups = new Map();
+  for (let i = 0; i < count; i++) {
+    const old = before[before.length === 1 ? 0 : i] ?? '';
+    const value = after[after.length === 1 ? 0 : i] ?? '';
+    if (old === value) continue;
+    const key = JSON.stringify([old, value]);
+    if (!groups.has(key)) groups.set(key, {before: old, after: value, variants: []});
+    groups.get(key).variants.push(i + 1);
+  }
+  return [...groups.values()];
+}
+function processVariantRanges(variants) {
+  const ranges = [];
+  for (const number of variants) {
+    const last = ranges[ranges.length - 1];
+    if (last && last[1] + 1 === number) last[1] = number;
+    else ranges.push([number, number]);
+  }
+  return ranges.map(([first, last]) => first === last ? first : `${first}–${last}`).join(', ');
+}
+function processChangeRows({change, groups}, showVariants, settingLabel, showReason = false) {
+  const value = raw => {
+    if (!raw) return '–';
+    const percentage = raw.endsWith('%');
+    const number = percentage ? raw.slice(0, -1) : raw;
+    return fmtExact(number) + (percentage ? '%' : change.unit ? ' ' + change.unit : '');
+  };
+  const rowspan = ` rowspan="${groups.length}"`;
+  return groups.map((group, i) => `<tr${i === 0 ? ' class="change-group-start"' : ''}>
+    ${i === 0 ? `<th scope="row"${rowspan} class="change-setting">${esc(settingLabel(change.key))}</th>` : ''}
+    ${showVariants ? `<td class="change-variants">${esc(processVariantRanges(group.variants) || '–')}</td>` : ''}
+    <td class="change-value">${esc(value(group.before))}</td>
+    <td class="change-value"><b>${esc(value(group.after))}</b></td>
+    ${showReason && i === 0 ? `<td${rowspan} class="why">${esc((change.reasons || []).map(reasonText).join(' · '))}</td>` : ''}
+  </tr>`).join('');
+}
 function renderProcessPreview() {
   const p = PF.preview;
   $('pf-process-preview').hidden = !p;
@@ -2010,12 +2081,15 @@ function renderProcessPreview() {
   $('btn-pf-confirm').hidden = !p.changes.length;
   $('btn-pf-confirm').disabled = PF.busy;
   $('btn-pf-cancel').disabled = PF.busy;
-  const display = v => String(v ?? '–').split(',').map(x => fmtExact(x.trim())).join(' / ');
+  const grouped = p.changes.map(c => ({change: c, groups: processValueGroups(c.before, c.new)}));
+  const variants = grouped.some(row => row.groups.some(group => group.variants.length));
+  $('pf-preview-variants-note').hidden = !variants;
   $('pf-preview-table').innerHTML = p.changes.length ?
-    '<tr><th></th><th>' + esc(t('pf_previous')) + '</th><th>' + esc(t('new')) + '</th></tr>' +
-    p.changes.map(c => '<tr>' + [dfLabel(c.key), display(c.before), display(c.new)]
-      .map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') :
-    '<tr><td>' + esc(t('pf_no_changes')) + '</td></tr>';
+    '<thead><tr><th scope="col">' + esc(t('setting')) + '</th>' +
+    (variants ? '<th scope="col">' + esc(t('process_variants')) + '</th>' : '') +
+    ['pf_previous', 'new'].map(key => '<th scope="col" class="change-value">' + esc(t(key)) + '</th>').join('') +
+    '</tr></thead><tbody>' + grouped.map(row => processChangeRows(row, variants, dfLabel)).join('') + '</tbody>' :
+    '<tbody><tr><td>' + esc(t('pf_no_changes')) + '</td></tr></tbody>';
 }
 function renderPreflight() {
   const r = pfCurrent();
@@ -2023,6 +2097,15 @@ function renderPreflight() {
   renderProcessPreview();
   $('pf-slot-box').hidden = !r || (r.checks || []).length < 2;
   $('pf-spool-unknown').hidden = !r || !r.spool_unknown;
+  $('pf-spool-box').hidden = !r || !r.spool_linked;
+  $('pf-spool-choice').hidden = !r || !r.spool_options;
+  if (r && r.spool_options) {
+    const options = r.spool_options;
+    $('pf-spool').replaceChildren(new Option(t(options.length ? 'pf_spool_none' : 'pf_spool_empty'), ''),
+      ...options.map(spool => new Option(
+        [`#${spool.id}`, spool.location, spool.remaining_weight == null ? '' : fmtExact(spool.remaining_weight) + ' g']
+          .filter(Boolean).join(' · '), spool.id, false, spool.id === r.spool_id)));
+  }
   if (!r) {
     $('pf-head').innerHTML = '';
     $('pf-list').innerHTML = `<div class="pf-ok">${esc(t(PF.status ? 'pf_' + PF.status : 'pf_none'))}</div>`;
@@ -2072,6 +2155,13 @@ function renderPreflight() {
 }
 $('btn-preflight').addEventListener('click', () => { renderPreflight(); $('dlg-preflight').showModal(); send({cmd: 'preflight'}); });
 $('btn-pf-again').addEventListener('click', () => send({cmd: 'preflight', retry: true}));
+$('pf-load-spools').addEventListener('click', () => send({cmd: 'preflight', spools: true}));
+$('pf-spool').addEventListener('change', () => {
+  const report = pfCurrent();
+  if (!report || !report.spool_linked) return;
+  send({cmd: 'preflight_spool', generation: report.generation, extruder: report.extruder,
+        filament: report.filament, spool: Number($('pf-spool').value) || null});
+});
 $('pf-slot').addEventListener('change', () => {
   PF.extruder = +$('pf-slot').value;
   PF.preview = null;
@@ -2082,7 +2172,8 @@ $('btn-pf-confirm').addEventListener('click', () => {
   if (!PF.preview || PF.busy) return;
   PF.busy = true;
   renderProcessPreview();
-  send({cmd: 'preflight_process_confirm', generation: PF.preview.generation});
+  send({cmd: 'preflight_process_confirm', generation: PF.preview.generation,
+        extruder: PF.preview.extruder, filament: PF.preview.filament});
 });
 $('btn-pf-undo').addEventListener('click', () => {
   if (PF.busy) return;
@@ -2228,6 +2319,7 @@ function onMessage(m) {
       }
       if (S.result && changed) renderResult();     // the material table or an enclosure: the open plan stays
       if (S.settings.spoolman_url && changed) send({cmd: 'spoolman_list'});
+      if (before.url !== S.settings.spoolman_url) send({cmd: 'preflight'});
       break; }
     case 'products': {
       if (m.brand !== $('f-brand').value.trim()) break;
@@ -2282,7 +2374,11 @@ function onMessage(m) {
       if (m.renamed) $('preset-name').value = m.name;
       const cool = Object.entries(m.cooling || {}).map(([k, v]) => k + ' ' + v).join(', ');
       if (m.kind === 'filament') toast(t('made_preset', {name: m.name}) + (m.renamed ? ' ' + t('renamed') : '') + (cool ? ' ' + t('cool_done', {list: cool}) : ''));
-      else if (m.kind === 'process') toast(t('made_process', {name: m.name}) + (m.renamed ? ' ' + t('renamed') : ''));
+      else if (m.kind === 'process') {
+        S.plan = null;
+        $('btn-process-save').disabled = true;
+        toast(t('made_process', {name: m.name}) + (m.renamed ? ' ' + t('renamed') : ''));
+      }
       if ((m.left_out || []).length || (m.set_aside || []).length) {
         const parts = [];
         if ((m.set_aside || []).length) parts.push(t('set_aside', {names: m.set_aside.map(x => '„' + x.name + '” (' + t('aside_' + x.how) + ')').join(', ')}));
@@ -2332,25 +2428,30 @@ function onMessage(m) {
       toast(t('sp_written', {n: (m.added || []).length + (m.replaced || []).length}));
       send({cmd: 'spoolman_list'});
       break;
-    case 'process_plan':
+    case 'process_plan': {
       S.plan = m;
       $('p-plan').hidden = false;
       $('p-name').value = m.name.replace(' small parts ', ' ' + t('name_small') + ' ');
       $('p-variant').value = m.asked || m.variant;
       const groups = [['speed', t('g_speed')], ['accel', t('g_accel')]];
-      $('p-rows').innerHTML = m.changes.length ? groups.map(([g, title]) => {
-          const rows = m.changes.filter(c => c.group === g);
+      const grouped = m.changes.map(c => ({change: c, groups: processValueGroups(c.base, c.new)}));
+      const variants = grouped.some(row => row.groups.some(group => group.variants.length));
+      const columns = variants ? 5 : 4;
+      $('p-variants-head').hidden = !variants;
+      $('p-variants-note').hidden = !variants;
+      $('p-rows').innerHTML = grouped.length ? groups.map(([g, title]) => {
+          const rows = grouped.filter(row => row.change.group === g);
           if (!rows.length) return '';
-          return `<tr><td colspan="4" class="small" style="font-weight:650;padding-top:10px">${esc(title)} (${rows.length})</td></tr>` +
-            rows.map(c => `<tr><td>${esc(label(c.key))}</td><td class="mono">${esc(fmtNum(c.base))} ${esc(c.unit)}</td><td class="mono"><b style="color:var(--tested)">${esc(fmtNum(c.new))} ${esc(c.unit)}</b></td><td class="why">${esc((c.reasons || []).map(reasonText).join(' · '))}</td></tr>`).join('');
-        }).join('') : `<tr><td colspan="4" class="muted">${esc(t('no_changes'))}</td></tr>`;
+          return `<tr><td colspan="${columns}" class="small" style="font-weight:650;padding-top:10px">${esc(title)} (${rows.length})</td></tr>` +
+            rows.map(row => processChangeRows(row, variants, label, true)).join('');
+        }).join('') : `<tr><td colspan="${columns}" class="muted">${esc(t('no_changes'))}</td></tr>`;
       $('p-variant-note').textContent = m.asked === 'plate'
         ? (m.sizes && m.sizes.length ? t('plate_sizes', {sizes: m.sizes.map(s => s[0] + '×' + s[1]).join(', '), v: t('v_' + m.variant)}) : t('plate_empty'))
         : '';
       $('btn-process-save').disabled = !m.changes.length;
       $('p-note').textContent = m.layer_height ? t('layer', {h: m.layer_height}) : '';
       renderWarnings();
-      break;
+      break; }
     case 'preflight':
       if (!PF.report || !m.report || PF.report.generation !== m.report.generation) PF.extruder = null;
       PF.report = m.report;
@@ -2361,7 +2462,7 @@ function onMessage(m) {
       break;
     case 'preflight_preview':
       PF.busy = false;
-      if (PF.report && m.generation === PF.report.generation) {
+      if (PF.report && m.generation === PF.report.generation && m.extruder === pfCurrent().extruder) {
         PF.preview = m;
         renderPreflight();
         $('pf-process-preview').scrollIntoView({block: 'nearest'});
@@ -2436,6 +2537,13 @@ function onMessage(m) {
         if ($('dlg-preflight').open) renderPreflight();
       }
       busy($('btn-research'), false); busy($('btn-make-preset'), false); busy($('btn-process-save'), false);
+      if (m.where === 'process_save' && m.message === 'process_plan_stale') {
+        S.plan = null;
+        $('btn-process-save').disabled = true;
+      }
+      if (m.where === 'spoolman_write' && m.message === 'sp_plan_stale' && !$('spoolman-plan').hidden) {
+        planSpoolman();
+      }
       const msg = (T[L]?.[m.message] || T.en[m.message]) ? t(m.message) : m.message;
       if (m.where === 'spoolman_list') { $('spool-note').textContent = msg; renderSpools(); }
       else toast(t('err', {m: msg}), true);

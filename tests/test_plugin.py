@@ -123,8 +123,7 @@ class PluginTests(unittest.TestCase):
                                                     variant="plate"))
         self.assertEqual((small["variant"], small["sizes"]), ("small", [[25, 30], [18, 18]]))
         self.assertEqual(small["name"], "0.20mm Standard Sunlu PLA+ small parts FF")
-        saved = self.last("saved", self.send(cmd="process_save", base=plan["base"], name=plan["name"],
-                                             changes=plan["changes"]))
+        saved = self.last("saved", self.send(cmd="process_save", plan=small["plan"], name=plan["name"]))
         with open(saved["path"], encoding="utf-8") as f:
             proc = json.load(f)
         self.assertEqual(proc["inherits"], "0.20mm Standard @Creality K1C")
@@ -132,6 +131,16 @@ class PluginTests(unittest.TestCase):
 
         removed = self.last("saved", self.send(cmd="remove_preset", name=plan["name"]))
         self.assertEqual(len(removed["saved"]), 1)
+
+    def test_process_plan_rejects_changed_printer(self):
+        bundle = self.orca.host.preset_bundle()
+        plan = self.last("process_plan", self.send(cmd="process_plan", identity={"brand": "Sunlu", "material": "PLA"},
+                                                   max_volumetric_speed=8))
+        bundle.printers.presets[0].name = "Another printer 0.6"
+        bundle._full.update(printer_model="Another printer", nozzle_diameter="0.6")
+        denied = self.last("error", self.send(cmd="process_save", plan=plan["plan"], name=plan["name"]))
+        self.assertEqual(denied["message"], "process_plan_stale")
+        self.assertFalse(self.orca.reloads)
 
     def test_same_name_on_another_printer(self):
         result = self.last("result", self.send(cmd="research", brand="Sunlu", material="PLA+"))
@@ -192,8 +201,7 @@ class PluginTests(unittest.TestCase):
         result = self.last("result", self.send(cmd="research", brand="Sunlu", material="PLA+"))
         plan = self.last("process_plan", self.send(cmd="process_plan", process="My process", max_volumetric_speed=12,
                                                    identity=result["identity"]))
-        saved = self.last("saved", self.send(cmd="process_save", base=plan["base"], name=plan["name"],
-                                             changes=plan["changes"]))
+        saved = self.last("saved", self.send(cmd="process_save", plan=plan["plan"], name=plan["name"]))
         with open(saved["path"], encoding="utf-8") as f:
             proc = json.load(f)
         self.assertEqual(proc["inherits"], "")
@@ -201,8 +209,8 @@ class PluginTests(unittest.TestCase):
 
     def test_repair_old_process(self):
         result = self.last("result", self.send(cmd="research", brand="Sunlu", material="PLA+"))
-        saved = self.last("saved", self.send(cmd="process_save", base="0.20mm Standard @Creality K1C",
-                                             name="Old FF", changes=[]))
+        plan = self.last("process_plan", self.send(cmd="process_plan", identity=result["identity"]))
+        saved = self.last("saved", self.send(cmd="process_save", plan=plan["plan"], name="Old FF"))
         with open(saved["path"], encoding="utf-8") as f:
             old = json.load(f)
         old["inherits"] = "My process"                         # as 0.4.2 wrote it
@@ -272,8 +280,8 @@ class PluginTests(unittest.TestCase):
     def test_broken_process_set_aside(self):
         # a process whose parent OrcaSlicer no longer has blocked every later save
         result = self.last("result", self.send(cmd="research", brand="Sunlu", material="PLA+"))
-        proc = self.last("saved", self.send(cmd="process_save", base="0.20mm Standard @Creality K1C",
-                                            name="Gone FF", changes=[]))
+        plan = self.last("process_plan", self.send(cmd="process_plan", identity=result["identity"]))
+        proc = self.last("saved", self.send(cmd="process_save", plan=plan["plan"], name="Gone FF"))
         with open(proc["path"], encoding="utf-8") as f:
             data = json.load(f)
         data["inherits"] = "0.20mm Renamed @Creality K1C"
@@ -486,7 +494,7 @@ class PluginTests(unittest.TestCase):
         self.assertIsNone(none["report"])
         lines = test_gcode.fake_gcode(speed=200.0, infill_speed=300.0, config={
             "filament_settings_id": '"Generic PLA @K1C-all"', "filament_type": "PLA", "nozzle_diameter": "0.4",
-            "print_settings_id": '"0.20mm Standard @Creality K1C"'})
+            "printer_settings_id": '"Creality K1C 0.4 nozzle"', "print_settings_id": '"0.20mm Standard @Creality K1C"'})
         path = os.path.join(self.data, "plate_1.gcode")
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
@@ -511,12 +519,17 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(codes["profile_behind"]["changes"][0]["after"], "20")
         # the process recalculated for 20 mm³/s, saved as FilaForge's and selected
         self.assertTrue(report["can_fit"])
-        preview = self.last("preflight_preview", self.send(cmd="preflight_process", generation=report["generation"]))
+        bundle = self.orca.host.preset_bundle()
+        bundle.filaments.selected = next(i for i, p in enumerate(bundle.filaments.presets)
+                                         if p.name == report["filament"])
+        preview = self.last("preflight_preview", self.send(cmd="preflight_process", generation=report["generation"],
+                                                            extruder=report["extruder"], filament=report["filament"]))
         self.assertFalse(self.orca.reloads)
         self.assertFalse(self.orca.selected)
         self.assertTrue(preview["changes"])
         self.assertTrue(all("before" in change for change in preview["changes"]))
-        posted = self.send(cmd="preflight_process_confirm", generation=preview["generation"])
+        posted = self.send(cmd="preflight_process_confirm", generation=preview["generation"],
+                           extruder=preview["extruder"], filament=preview["filament"])
         done = self.last("preflight_process", posted)
         self.assertGreater(done["changes"], 0)
         self.assertEqual(done["limit"], 20)
@@ -630,17 +643,64 @@ class PluginTests(unittest.TestCase):
 
         path = os.path.join(self.data, "plate.gcode")
         lines = test_gcode.fake_gcode(config={"filament_settings_id": '"Generic PLA @K1C-all"',
-                                             "print_settings_id": '"0.20mm Standard @Creality K1C"'})
+                                             "printer_settings_id": '"Creality K1C 0.4 nozzle"', "print_settings_id": '"0.20mm Standard @Creality K1C"'})
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
         self.plugin.Preflight.on_exported(path)
         report = self.last("preflight", self.send(cmd="preflight"))["report"]
-        self.last("preflight_preview", self.send(cmd="preflight_process", generation=report["generation"]))
+        target = {key: report[key] for key in ("generation", "extruder", "filament")}
+        bundle = self.orca.host.preset_bundle()
+        bundle.filaments.selected = next(i for i, p in enumerate(bundle.filaments.presets)
+                                         if p.name == report["filament"])
+        self.last("preflight_preview", self.send(cmd="preflight_process", **target))
         self.plugin.Preflight.on_exported(path)
-        result = self.last("error", self.send(cmd="preflight_process_confirm", generation=report["generation"]))
+        result = self.last("error", self.send(cmd="preflight_process_confirm", **target))
         self.assertEqual(result["message"], "pf_preview_stale")
         self.assertFalse(self.orca.reloads)
         self.assertFalse(self.orca.selected)
+
+        printer = bundle.printers.presets[0]
+        printer.name = "Another printer 0.6"
+        bundle._full.update(printer_model="Another printer", nozzle_diameter="0.6")
+        report = self.last("preflight", self.send(cmd="preflight"))["report"]
+        target["generation"] = report["generation"]
+        denied = self.last("error", self.send(cmd="preflight_process", **target))
+        self.assertEqual(denied["message"], "pf_preview_stale")
+        self.assertFalse(self.orca.reloads)
+
+    def test_preflight_checks_only_the_selected_physical_spool(self):
+        import test_gcode
+
+        _, saved = self.make_sunlu()
+        bundle = self.orca.host.preset_bundle()
+        filament = self.loaded(saved["name"])
+        bundle.filaments.selected = bundle.filaments.presets.index(filament)
+        path = os.path.join(self.data, "plate.gcode")
+        lines = test_gcode.fake_gcode(config={
+            "filament_settings_id": '"%s"' % filament.name,
+            "printer_settings_id": '"Creality K1C 0.4 nozzle"',
+            "print_settings_id": '"0.20mm Standard @Creality K1C"'}, used_g=25)
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("\n".join(lines))
+        self.plugin.write_settings({"spoolman_url": "http://spoolman.test"})
+        self.plugin.Preflight.on_exported(path)
+        options = [{"id": 11, "remaining_weight": 200, "location": "Shelf"},
+                   {"id": 22, "remaining_weight": 0, "location": "Printer"}]
+        with patch.object(self.plugin.spoolman.Client, "spools", return_value=options) as spools:
+            report = self.last("preflight", self.send(cmd="preflight", spools=True))["report"]
+            self.assertTrue(report["spool_unknown"])
+            self.assertIsNone(report["spool_left_g"])
+            self.assertEqual(report["spool_options"], options)
+            target = {key: report[key] for key in ("generation", "extruder", "filament")}
+            selected = self.last("preflight", self.send(cmd="preflight_spool", spool=22, **target))["report"]
+            self.assertFalse(selected["spool_unknown"])
+            self.assertEqual(selected["spool_left_g"], 0)
+            self.assertIn("spool_short", [finding["code"] for finding in selected["findings"]])
+            spools.return_value = options[:1]
+            missing = self.last("preflight", self.send(cmd="preflight"))["report"]
+            self.assertTrue(missing["spool_unknown"])
+            self.assertIsNone(missing["spool_left_g"])
+            spools.assert_called_with(7)
 
     def test_calib_target(self):
         self.send(cmd="init")

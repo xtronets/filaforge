@@ -269,7 +269,7 @@ def _process(orca, page, tab, init, result):
     identity = (result or {}).get("identity") or {"brand": "Generic", "material": "PLA", "product": ""}
     plan = page.ask(tab, "process_plan", "process_plan", process=init["processes"][0], max_volumetric_speed=12,
                     identity=identity)
-    saved = page.ask(tab, "process_save", "saved", base=plan["base"], name=plan["name"], changes=plan["changes"])
+    saved = page.ask(tab, "process_save", "saved", plan=plan["plan"], name=plan["name"])
     _check(_find(orca.host.preset_bundle().prints, saved["name"]), "OrcaSlicer did not load %s" % saved["name"])
     page.ask(tab, "remove_preset", "saved", name=saved["name"])
     return {"name": saved["name"], "changes": len(plan["changes"])}
