@@ -177,6 +177,7 @@ class PreflightTests(unittest.TestCase):
         r = gcode.parse(fake_gcode(layers=10, retract_per_layer=45))
         found = self.codes(preflight.check(r, {"cls": "PETG"}))
         self.assertEqual(found["retractions"]["changes"][0]["key"], "reduce_crossing_wall")
+        self.assertEqual([(r["first"], r["last"]) for r in found["retractions"]["layer_ranges"]], [(1, 10)])
         self.assertNotIn("retractions", self.codes(preflight.check(r, {"cls": "PLA"})))
         big = gcode.parse(fake_gcode(first_layer_fill=6000.0, speed=100))
         self.assertEqual(self.codes(preflight.check(big, {"cls": "ABS"}))["warp_brim"]["changes"][0]["after"],
@@ -184,6 +185,43 @@ class PreflightTests(unittest.TestCase):
         self.assertNotIn("warp_brim", self.codes(preflight.check(big, {"cls": "PLA"})))
         braced = gcode.parse(fake_gcode(first_layer_fill=6000.0, speed=100, config={"brim_type": "outer_only"}))
         self.assertNotIn("warp_brim", self.codes(preflight.check(braced, {"cls": "ABS"})))
+
+    def test_flow_layers_keep_gaps_and_exclude_other_tools_and_prime_tower(self):
+        lines = ["M83"]
+        for n, tool, role in [(1, 1, "Outer wall"), (2, 1, "Outer wall"), (3, 1, "Prime tower"),
+                              (4, 0, "Outer wall"), (5, 1, "Outer wall")]:
+            lines += [";LAYER_CHANGE", ";Z:%.2f" % (n * 0.2), "T%d" % tool, ";TYPE:" + role,
+                      "G92 X0", "G1 X10 E1 F6000"]
+        result = gcode.parse(lines)
+        finding = self.codes(preflight.check(result, {"extruder": 1, "measured_mvs": 10}))["flow_over_measured"]
+        self.assertEqual(finding["layer_ranges"], [
+            {"first": 1, "last": 2, "z_first": 0.2, "z_last": 0.4},
+            {"first": 5, "last": 5, "z_first": 1.0, "z_last": 1.0},
+        ])
+
+    def test_shared_temperatures_use_sliced_plate_and_declared_range(self):
+        result = gcode.parse([
+            "M83", ";LAYER_CHANGE", ";TYPE:Outer wall", "T0", "G1 X10 E1 F6000",
+            "T1", "G1 X20 E1 F6000", ";LAYER_CHANGE", "G1 X30 E1 F6000",
+            "; first_layer_bed_temperature = 85", "; CONFIG_BLOCK_START",
+            "; curr_bed_type = Textured PEI Plate", "; textured_plate_temp_initial_layer = 60,85",
+            "; textured_plate_temp = 60,62", "; hot_plate_temp_initial_layer = 35,110",
+            "; support_chamber_temp_control = 1", "; activate_chamber_temp_control = 1,1",
+            "; chamber_temperature = 35,50", "; CONFIG_BLOCK_END",
+        ])
+        contexts = [{"extruder": 0, "label": "PLA FF",
+                     "bed_range": {"kind": "declared", "value": [50, 65], "label": "Manufacturer sheet"}},
+                    {"extruder": 1, "label": "PETG FF", "bed_range": None}]
+        bed, chamber = preflight.shared_temperatures(result, contexts)
+        self.assertEqual((bed["setting"], bed["target"]), ("bed_first", 85))
+        self.assertEqual([row["temp"] for row in bed["rows"]], [60, 85])
+        self.assertTrue(bed["rows"][0]["outside"])
+        self.assertEqual(bed["rows"][0]["source"], "Manufacturer sheet")
+        self.assertEqual(chamber["setting"], "chamber")
+        result.config["curr_bed_type"] = "Cool Plate"
+        self.assertEqual([check["setting"] for check in preflight.shared_temperatures(result, contexts)], ["chamber"])
+        result.config["print_sequence"] = "by object"
+        self.assertEqual(preflight.shared_temperatures(result, contexts), [])
 
 
 if __name__ == "__main__":

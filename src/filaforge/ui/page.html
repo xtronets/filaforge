@@ -184,6 +184,20 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 .pf-flow th:first-child, .pf-flow td:first-child { text-align: left; }
 .pf-flow td.over { color: var(--bad); font-weight: 650; }
 .pf-flow td.near { color: var(--estimated); font-weight: 650; }
+.pf-overview { overflow-x: auto; }
+.pf-overview table { margin-top: 0; }
+.pf-overview th, .pf-overview td { text-align: left; }
+.pf-overview .pf-mass { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-overview tr.selected { background: var(--panel); }
+.pf-overview .stop { color: var(--bad); }
+.pf-overview .warn { color: var(--estimated); }
+.pf-shared { border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; overflow-x: auto; }
+.pf-shared .name { font-weight: 650; }
+.pf-shared caption { text-align: left; padding-top: 6px; }
+.pf-shared .pf-flow th, .pf-shared .pf-flow td { text-align: left; }
+.pf-shared td.outside { color: var(--bad); }
+.pf-layer-map { margin-top: 7px; }
+.pf-layers { max-height: 220px; overflow: auto; }
 .pf-legend { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .pf-legend .over { color: var(--bad); font-weight: 650; } .pf-legend .near { color: var(--estimated); font-weight: 650; }
 .pf-flow td.capped, .pf-legend .capped { color: var(--declared); font-weight: 650; }
@@ -434,11 +448,11 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
   <div class="body">
     <div class="note" data-t="pf_note"></div>
     <div id="pf-head" class="pf-head"></div>
-    <label id="pf-slot-box" class="inline" hidden><span data-t="pf_filament"></span>
-      <select id="pf-slot"></select>
-    </label>
+    <div id="pf-overview" class="pf-overview" hidden><table class="pf-flow"></table></div>
+    <div id="pf-shared" hidden></div>
     <p id="pf-spool-unknown" class="note" data-t="pf_spool_unknown" hidden></p>
     <div id="pf-spool-box" class="row" hidden>
+      <button id="pf-confirm-spool" type="button" class="secondary" hidden></button>
       <label id="pf-spool-choice" hidden><span data-t="pf_spool_loaded"></span>
         <select id="pf-spool"></select>
       </label>
@@ -529,9 +543,18 @@ const T = {
     pf_compare: 'Porównanie ostatnich cięć tej płyty', pf_previous: 'Poprzednio', pf_current: 'Teraz',
     process_variants: 'Warianty',
     process_variants_note: 'Pokazano zmienione warianty. Numery odpowiadają ich kolejności w presecie Orki.',
-    pf_slot: 'Filament {n} · {name} · uwagi: {count}',
     pf_spool_unknown: 'Stan szpuli nieznany. FilaForge nie zna szpuli założonej w drukarce.',
     pf_spool_loaded: 'Założona szpula', pf_spool_load: 'Pobierz szpule ze Spoolmana',
+    pf_head_label: 'Głowica {n}', pf_head_column: 'Głowica / slot', pf_slot_label: 'Slot {n}',
+    pf_nozzle_column: 'Dysza', pf_stock_column: 'Zapas szpuli', pf_notice_column: 'Najważniejsza uwaga',
+    pf_no_notices: 'Brak uwag', pf_stock_unconfirmed: '#{id} · do potwierdzenia',
+    pf_confirm_spool: 'Potwierdź szpulę #{id}',
+    pf_show_layers: 'Pokaż warstwy', pf_layer_z: 'Wysokość Z',
+    pf_shared_title: 'Wspólne temperatury materiałów',
+    pf_shared_bed_first: 'Stół · pierwsza warstwa', pf_shared_bed_other: 'Stół · kolejne warstwy',
+    pf_shared_chamber: 'Komora', pf_shared_preset: 'Ustawienie presetu',
+    pf_shared_range: 'Zakres deklarowany', pf_shared_target: 'Cel pierwszej warstwy zapisany przez Orcę: {temp} °C.',
+    pf_shared_outside: 'Cel poza zakresem', pf_shared_note: 'Różne ustawienia presetów mogą wymagać kompromisu.',
     pf_spool_none: 'Nie wskazano szpuli', pf_spool_empty: 'Brak dostępnych szpul tego filamentu',
     process_plan_stale: 'Zmieniła się drukarka lub proces. Przelicz proces ponownie przed zapisem.',
     pf_flow_unknown: 'Brak danych o przepływie dla tego filamentu w odczytanym G-code.',
@@ -861,9 +884,18 @@ const T = {
     pf_compare: 'Compare the last two slices of this plate', pf_previous: 'Previous', pf_current: 'Current',
     process_variants: 'Variants',
     process_variants_note: 'Only changed variants are shown. Numbers follow their order in the OrcaSlicer preset.',
-    pf_slot: 'Filament {n} · {name} · findings: {count}',
     pf_spool_unknown: 'Spool weight is unknown. FilaForge does not know which spool is loaded.',
     pf_spool_loaded: 'Loaded spool', pf_spool_load: 'Load spools from Spoolman',
+    pf_head_label: 'Toolhead {n}', pf_head_column: 'Toolhead / slot', pf_slot_label: 'Slot {n}',
+    pf_nozzle_column: 'Nozzle', pf_stock_column: 'Spool remaining', pf_notice_column: 'Top finding',
+    pf_no_notices: 'No findings', pf_stock_unconfirmed: '#{id} · unconfirmed',
+    pf_confirm_spool: 'Confirm spool #{id}',
+    pf_show_layers: 'Show layers', pf_layer_z: 'Z height',
+    pf_shared_title: 'Shared material temperatures',
+    pf_shared_bed_first: 'Bed · first layer', pf_shared_bed_other: 'Bed · later layers',
+    pf_shared_chamber: 'Chamber', pf_shared_preset: 'Preset setting',
+    pf_shared_range: 'Declared range', pf_shared_target: 'First-layer target recorded by OrcaSlicer: {temp} °C.',
+    pf_shared_outside: 'Target outside range', pf_shared_note: 'Different preset settings may require a compromise.',
     pf_spool_none: 'No spool selected', pf_spool_empty: 'No spools available for this filament',
     process_plan_stale: 'The printer or process has changed. Recalculate the process before saving.',
     pf_flow_unknown: 'No flow data for this filament in the parsed G-code.',
@@ -1865,7 +1897,7 @@ document.body.addEventListener('click', e => {
 $('btn-make-preset').addEventListener('click', () => {
   busy($('btn-make-preset'), true);
   send({cmd: 'make_preset', identity: S.result.identity, settings: chosenSettings(), base: S.result.base ? S.result.base.name : '', name: $('preset-name').value.trim(),
-        spoolman_id: S.resultSpool || null, cooling: $('cooling').value});
+        spoolman_id: S.resultSpool || null, cooling: $('cooling').value, bed_range: S.result.picks?.bed_temp_range});
 });
 $('cooling').addEventListener('change', () => {
   const mode = $('cooling').value, input = $('preset-name');
@@ -1985,7 +2017,8 @@ function fmtDur(sec) {
 }
 function pfBadge() {
   const f = (PF.report && (PF.report.checks || [PF.report]).flatMap(check => check.findings)) || [];
-  const stop = f.filter(x => x.level === 'stop').length, warn = f.filter(x => x.level === 'warn').length;
+  const stop = f.filter(x => x.level === 'stop').length;
+  const warn = f.filter(x => x.level === 'warn').length + (PF.report?.shared_temperatures?.length || 0);
   const el = $('pf-count');
   el.hidden = !(stop || warn);
   el.textContent = stop || warn;
@@ -2091,13 +2124,69 @@ function renderProcessPreview() {
     '</tr></thead><tbody>' + grouped.map(row => processChangeRows(row, variants, dfLabel)).join('') + '</tbody>' :
     '<tbody><tr><td>' + esc(t('pf_no_changes')) + '</td></tr></tbody>';
 }
+function renderPreflightOverview(report) {
+  const box = $('pf-overview');
+  box.hidden = !report;
+  if (!report) return;
+  const checks = report.checks || [report];
+  const grams = weight => weight == null ? '–' : fmtExact(weight) + ' g';
+  const headers = ['pf_head_column', 'pf_filament', 'pf_nozzle_column', 'pf_used', 'pf_stock_column', 'pf_notice_column'];
+  box.querySelector('table').innerHTML = '<thead><tr>' + headers.map((key, i) =>
+    `<th scope="col"${i === 3 ? ' class="pf-mass"' : ''}>${esc(t(key))}</th>`).join('') + '</tr></thead><tbody>' +
+    checks.map(check => {
+      const selected = check.extruder === report.extruder;
+      const slot = t('pf_slot_label', {n: check.extruder + 1});
+      const head = check.head == null ? slot : t('pf_head_label', {n: check.head});
+      const shared = check.head != null && (check.head !== check.extruder + 1 ||
+        checks.some(other => other !== check && other.head === check.head));
+      const nozzle = [check.nozzle == null ? null : fmtExact(check.nozzle) + ' mm', check.nozzle_type]
+        .filter(Boolean).join(' · ');
+      const stock = check.spool_suggestion != null ? t('pf_stock_unconfirmed', {id: check.spool_suggestion}) :
+        check.spool_id != null ? ['#' + check.spool_id, grams(check.spool_left_g)].join(' · ') : '–';
+      const alert = check.findings[0];
+      return `<tr class="${selected ? 'selected' : ''}"><th scope="row">
+        <button type="button" class="secondary" data-pf-slot="${check.extruder}" aria-pressed="${selected}">${esc(head)}</button>
+        ${shared ? `<div class="note">${esc(slot)}</div>` : ''}</th>
+        <td>${esc(check.filament_label || '–')}</td><td>${esc(nozzle || '–')}</td>
+        <td class="pf-mass">${esc(grams(check.filament_used_g))}</td><td>${esc(stock)}</td>
+        <td class="${alert?.level === 'stop' ? 'stop' : alert?.level === 'warn' ? 'warn' : ''}">
+        ${esc(t(alert ? 'pf_' + alert.code : 'pf_no_notices'))}</td></tr>`;
+    }).join('') + '</tbody>';
+}
+function renderSharedTemperatures(checks) {
+  const box = $('pf-shared');
+  box.hidden = !checks.length;
+  if (!checks.length) return;
+  box.innerHTML = `<section class="pf-shared" aria-labelledby="pf-shared-title">
+    <div class="name" id="pf-shared-title">${esc(t('pf_shared_title'))}</div>
+    ${checks.map(check => {
+      const showRange = check.rows.some(row => row.bounds);
+      return `<table class="pf-flow"><caption class="note">${esc(t('pf_shared_' + check.setting))}
+        ${check.target != null ? ' · ' + esc(t('pf_shared_target', {temp: fmtExact(check.target)})) : ''}</caption>
+        <thead><tr><th scope="col">${esc(t('pf_filament'))}</th><th scope="col">${esc(t('pf_shared_preset'))}</th>
+        ${showRange ? `<th scope="col">${esc(t('pf_shared_range'))}</th>` : ''}</tr></thead>
+        <tbody>${check.rows.map(row => `<tr>
+          <td>${esc(t('pf_slot_label', {n: row.extruder + 1}))} · ${esc(row.label || '–')}</td>
+          <td>${row.temp == null ? '–' : esc(fmtExact(row.temp) + ' °C')}</td>
+          ${showRange ? `<td class="${row.outside ? 'outside' : ''}">${row.bounds ?
+            esc(row.bounds.map(fmtExact).join('–') + ' °C · ' + row.source) : '–'}
+            ${row.outside ? `<b>· ${esc(t('pf_shared_outside'))}</b>` : ''}</td>` : ''}
+        </tr>`).join('')}</tbody></table>`;
+    }).join('')}
+    <div class="note">${esc(t('pf_shared_note'))}</div>
+  </section>`;
+}
 function renderPreflight() {
   const r = pfCurrent();
   renderSliceComparison(r && r.comparison);
   renderProcessPreview();
-  $('pf-slot-box').hidden = !r || (r.checks || []).length < 2;
-  $('pf-spool-unknown').hidden = !r || !r.spool_unknown;
+  renderPreflightOverview(r);
+  renderSharedTemperatures(r?.shared_temperatures || []);
+  $('pf-spool-unknown').hidden = !r || !r.spool_unknown || r.spool_suggestion != null;
   $('pf-spool-box').hidden = !r || !r.spool_linked;
+  const suggested = r?.spool_suggestion;
+  $('pf-confirm-spool').hidden = suggested == null;
+  $('pf-confirm-spool').textContent = suggested == null ? '' : t('pf_confirm_spool', {id: suggested});
   $('pf-spool-choice').hidden = !r || !r.spool_options;
   if (r && r.spool_options) {
     const options = r.spool_options;
@@ -2112,11 +2201,8 @@ function renderPreflight() {
     $('pf-flow-box').hidden = true;
     return;
   }
-  $('pf-slot').replaceChildren(...(r.checks || []).map(check => new Option(
-    t('pf_slot', {n: check.extruder + 1, name: check.filament_label || '–', count: check.findings.length}),
-    check.extruder, false, r.extruder === check.extruder)));
   $('pf-head').innerHTML = [
-    [t('pf_file'), r.file], [t('pf_filament'), (r.filaments || []).length ? r.filaments.map(f => f.label + (r.filaments.length > 1 ? ` (${fmtExact(f.grams)} g)` : '')).join(', ') : (r.filament_label || '–')],
+    [t('pf_file'), r.file],
     [t('pf_source_process'), r.process ? r.process.replace(/^_local\/[^/]+\//, '') : '–'],
     [t('pf_read_at'), r.at ? new Date(r.at * 1000).toLocaleTimeString(LOCALES[L]) : '–'],
     [t('pf_time'), fmtDur(r.time)],
@@ -2135,8 +2221,10 @@ function renderPreflight() {
     if (x.accept) btn += `<button data-pf-accept="${i}">${esc(t('pf_accept'))}</button>`;
     if (x.test && TEST_CALIB[x.test]) btn += `<button class="secondary" data-pf-test="${esc(x.test)}">${esc(t('df_enter'))}</button>`;
     const how = x.test ? `<div class="note" style="margin-top:4px">${esc(t('tst_' + x.test))}</div>` : '';
+    const layers = x.layer_ranges?.length ? `<details class="pf-layer-map" data-pf-layers="${i}">
+      <summary>${esc(t('pf_show_layers'))}</summary><div class="pf-layers"></div></details>` : '';
     return `<div class="cause lv-${x.level}"><div class="name">${esc(t('pf_' + x.code))} <span class="kind">${esc(t('pf_lv_' + x.level))}</span></div>
-      <div class="why">${esc(t('pfw_' + x.code, v))}${rows}${how}</div><div class="go">${btn}</div></div>`;
+      <div class="why">${esc(t('pfw_' + x.code, v))}${rows}${how}${layers}</div><div class="go">${btn}</div></div>`;
   }).join('') : `<div class="pf-ok">${esc(t(Object.keys(r.roles || {}).length ? 'pf_clean' : 'pf_flow_unknown'))}</div>`;
   const roles = Object.entries(r.roles || {}).sort((a, b) => b[1].time - a[1].time);
   $('pf-flow-box').hidden = !roles.length;
@@ -2153,19 +2241,44 @@ function renderPreflight() {
         <td class="${pfCell(v.p95_flow, lim, cap)}">${fmtExact(v.p95_flow)}</td><td class="${pfCell(v.p99_flow, lim, cap)}">${fmtExact(v.p99_flow)}</td></tr>`;
     }).join('');
 }
+$('pf-list').addEventListener('toggle', event => {
+  const panel = event.target;
+  if (!panel.open || panel.dataset.pfLayers == null) return;
+  const box = panel.querySelector('.pf-layers');
+  if (box.firstChild) return;
+  const finding = pfCurrent()?.findings[Number(panel.dataset.pfLayers)];
+  if (!finding?.layer_ranges) return;
+  const span = (first, last) => {
+    if (first == null || last == null) return '–';
+    return first === last ? fmtExact(first) : fmtExact(first) + '–' + fmtExact(last);
+  };
+  box.innerHTML = `<table class="pf-flow"><thead><tr><th scope="col">${esc(t('pf_layers'))}</th>
+    <th scope="col">${esc(t('pf_layer_z'))}</th></tr></thead><tbody>${finding.layer_ranges.map(range =>
+      `<tr><td>${esc(span(range.first, range.last))}</td>
+      <td>${esc(span(range.z_first, range.z_last))}${range.z_first != null && range.z_last != null ? ' mm' : ''}</td></tr>`).join('')}
+    </tbody></table>`;
+}, true);
 $('btn-preflight').addEventListener('click', () => { renderPreflight(); $('dlg-preflight').showModal(); send({cmd: 'preflight'}); });
 $('btn-pf-again').addEventListener('click', () => send({cmd: 'preflight', retry: true}));
 $('pf-load-spools').addEventListener('click', () => send({cmd: 'preflight', spools: true}));
-$('pf-spool').addEventListener('change', () => {
+function selectPreflightSpool(spool) {
   const report = pfCurrent();
   if (!report || !report.spool_linked) return;
   send({cmd: 'preflight_spool', generation: report.generation, extruder: report.extruder,
-        filament: report.filament, spool: Number($('pf-spool').value) || null});
+        filament: report.filament, spool});
+}
+$('pf-spool').addEventListener('change', () => selectPreflightSpool(Number($('pf-spool').value) || null));
+$('pf-confirm-spool').addEventListener('click', () => {
+  const suggestion = pfCurrent()?.spool_suggestion;
+  if (suggestion != null) selectPreflightSpool(suggestion);
 });
-$('pf-slot').addEventListener('change', () => {
-  PF.extruder = +$('pf-slot').value;
+$('pf-overview').addEventListener('click', event => {
+  const button = event.target.closest('[data-pf-slot]');
+  if (!button) return;
+  PF.extruder = Number(button.dataset.pfSlot);
   PF.preview = null;
   renderPreflight();
+  $('pf-overview').querySelector(`[data-pf-slot="${PF.extruder}"]`)?.focus();
 });
 $('btn-pf-cancel').addEventListener('click', () => { PF.preview = null; renderProcessPreview(); });
 $('btn-pf-confirm').addEventListener('click', () => {

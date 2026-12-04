@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.5.dev2
+
+### Polski
+
+- **Pokaż warstwy** rozwija zakresy warstw i wysokości Z przy uwagach o przepływie lub retrakcjach. Kontrola uwzględnia ruchy wybranego filamentu.
+- Kontrola wielomateriałowa pokazuje różnice temperatur stołu oraz sterowanej komory według presetów z cięcia. Gdy dostępne są zapisany zakres temperatury dla PEI i cel pierwszej warstwy z G-code, wskazuje także cel poza zakresem.
+
+### English
+
+- **Show layers** expands the layer and Z-height ranges for flow and retraction findings. The map uses moves for the selected filament.
+- Multi-material preflight compares sliced preset temperatures for the bed and controlled chamber. When a saved PEI bed range and a first-layer target are available, it also flags a target outside the declared range.
+
+## 0.9.5.dev1
+
+### Polski
+
+- Kontrola przed drukiem pokazuje w jednej tabeli użyte głowice lub sloty, filamenty, dysze, zużycie, zapas na szpulach i najważniejsze uwagi. Kliknięcie głowicy lub slotu otwiera jego szczegóły.
+- FilaForge pamięta ostatnio wskazaną szpulę dla drukarki, głowicy i slotu filamentu. Po ponownym uruchomieniu sugeruje jej wybór i uwzględnia zapas dopiero po potwierdzeniu.
+
+### English
+
+- Preflight shows used toolheads or slots, filaments, nozzles, usage, spool weight and the top finding in one table. Select a toolhead or slot to see its details.
+- FilaForge remembers the last spool selected for each printer, toolhead and filament slot. After restarting it suggests that spool and includes its remaining weight once confirmed.
+
 ## 0.9.4
 
 ### Polski

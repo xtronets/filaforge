@@ -22,7 +22,7 @@ from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "0.9.4"
+VERSION = "0.9.5.dev2"
 UI_LANGUAGES = ("pl", "en", "de", "cs", "sk", "uk", "fr")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
@@ -80,6 +80,28 @@ def write_settings(changes):
     current.update({k: v for k, v in changes.items() if k in DEFAULTS})
     files.write_json(os.path.join(own_dir(), "settings.json"), current, indent=1)
     return current
+
+
+SPOOL_ASSIGNMENTS = "spool_assignments.json"
+
+
+def read_spool_assignments():
+    """Last explicitly selected spool per Spoolman, printer preset, toolhead and filament slot."""
+    try:
+        with open(os.path.join(own_dir(), SPOOL_ASSIGNMENTS), encoding="utf-8") as f:
+            rows = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(rows, list):
+        return {}
+    out = {}
+    for row in rows:
+        if (isinstance(row, list) and len(row) == 6 and all(isinstance(v, str) and v for v in row[:2])
+                and all(type(v) is int and v >= 0 for v in row[2:4])
+                and all(type(v) is int and v > 0 for v in row[4:])):
+            *key, spool_id = row
+            out[tuple(key)] = spool_id
+    return out
 
 
 def spooler_spoolman_url():
@@ -856,7 +878,8 @@ def preflight_context(bundle, result, extruder=None):
     config = _config(preset) if preset is not None else {}
     ident = preset_identity(bundle, fil_name, config) if preset is not None else None
     printer = printer_info(bundle)
-    nozzle = result.number("nozzle_diameter", extruder)
+    head = result.toolhead(extruder)
+    nozzle = result.number("nozzle_diameter", head - 1 if head is not None else extruder)
     if nozzle is None and not result.values("nozzle_diameter") and len(used) == 1:
         nozzle = printer["nozzle"]
     model = result.setting("printer_model") or printer["model"]
@@ -866,15 +889,17 @@ def preflight_context(bundle, result, extruder=None):
     mine = store().get(ident, model, nozzle, sliced_printer) if ident and nozzle else {}
     same_printer = (sliced_printer == printer["name"] if sliced_printer
                     else result.setting("printer_model") == printer["model"])
-    spool = None
+    meta = {}
     if fil_name.startswith(FF_PREFIX):
         _, meta = find_saved(bundle, fil_name[len(FF_PREFIX):])
-        spool = (meta or {}).get("spoolman_id")
+        meta = meta or {}
     return {"cls": cls, "measured": mine, "filament": fil_name, "extruder": extruder, "nozzle": nozzle,
+            "head": head, "nozzle_type": result.nozzle_type(extruder, head),
             "model": model, "identity": ident,
             "filaments": [{"extruder": i, "name": n, "label": orca_presets.bare_name(n),
                            "grams": result.filament_used(i)[1]} for i, n in zip(used, names)],
-            "process": result.setting("print_settings_id") or "", "spoolman_id": spool,
+            "process": result.setting("print_settings_id") or "", "spoolman_id": meta.get("spoolman_id"),
+            "bed_range": meta.get("bed_range"),
             "printer_preset": printer["name"] if same_printer else "",
             "label": orca_presets.bare_name(fil_name) if fil_name else ""}
 
@@ -980,6 +1005,7 @@ class Tab:
                     preflight_context(bundle, result, slot["extruder"]) for slot in primary["filaments"]]
         title = model or plate_title() or os.path.basename(path)
         url = read_settings()["spoolman_url"]
+        remembered = read_spool_assignments() if url and any(ctx["spoolman_id"] for ctx in contexts) else {}
         loaded = self.loaded_spools.copy()
         load_spools = data.get("spools") is True
 
@@ -989,7 +1015,9 @@ class Tab:
             for ctx in contexts:
                 fid = ctx["spoolman_id"]
                 linked = bool(url and fid and ctx["printer_preset"])
-                selected_id = loaded.get((url, ctx["printer_preset"], ctx["extruder"], fid)) if linked else None
+                key = (url, ctx["printer_preset"], ctx["head"] or 0, ctx["extruder"], fid)
+                suggested_id = remembered.get(key) if linked else None
+                selected_id = loaded.get(key) if linked and loaded.get(key) == suggested_id else None
                 if linked and (load_spools or selected_id is not None) and fid not in available:
                     try:
                         available[fid] = spoolman.Client(url).spools(fid)
@@ -1007,12 +1035,16 @@ class Tab:
                     f["code"] in ("flow_over_measured", "flow_at_limit") for f in report["findings"])
                 report.update(filament=ctx["filament"], filament_label=ctx["label"], cls=ctx["cls"],
                               model=ctx["model"], nozzle=ctx["nozzle"], extruder=ctx["extruder"],
+                              head=ctx["head"], nozzle_type=ctx["nozzle_type"],
+                              filament_used_g=result.filament_used(ctx["extruder"])[1],
                               spool_unknown=bool(fid and weight is None), spool_linked=linked,
-                              spool_options=options, spool_id=selected_id, spool_left_g=weight)
+                              spool_options=options, spool_id=selected_id, spool_left_g=weight,
+                              spool_suggestion=suggested_id if selected_id is None else None)
                 reports.append(report)
             selected = next(r for r in reports if r["extruder"] == primary["extruder"])
             report = dict(selected, file=title, at=at, generation=generation, comparison=comparison,
-                          filaments=primary["filaments"], process=primary["process"], checks=reports)
+                          filaments=primary["filaments"], process=primary["process"], checks=reports,
+                          shared_temperatures=preflight.shared_temperatures(result, contexts))
             with Preflight.lock:
                 if generation == Preflight.generation and request == self.preflight_request:
                     self.reply("preflight", report=report)
@@ -1025,11 +1057,18 @@ class Tab:
         spool_id = data.get("spool")
         if not (url and fid and printer) or (spool_id is not None and (type(spool_id) is not int or spool_id < 1)):
             raise ValueError("pf_preview_stale")
-        key = (url, printer, slot, fid)
-        for old in list(self.loaded_spools):
-            if old[:3] == key[:3] or (spool_id is not None and old[:2] == key[:2]
-                                      and self.loaded_spools[old] == spool_id):
-                del self.loaded_spools[old]
+        key = (url, printer, ctx["head"] or 0, slot, fid)
+        saved = read_spool_assignments()
+        for old, previous_spool in list(saved.items()):
+            if (old[:4] == key[:4]
+                    or (spool_id is not None and old[0] == url and previous_spool == spool_id)):
+                del saved[old]
+        if spool_id is not None:
+            saved[key] = spool_id
+        files.write_json(os.path.join(own_dir(), SPOOL_ASSIGNMENTS),
+                         [[*scope, saved_id] for scope, saved_id in saved.items()], indent=1)
+        self.loaded_spools = {scope: confirmed for scope, confirmed in self.loaded_spools.items()
+                              if saved.get(scope) == confirmed}
         if spool_id is not None:
             self.loaded_spools[key] = spool_id
         self.on_preflight({"spools": True})
@@ -1195,8 +1234,9 @@ class Tab:
         printer = printer_info(bundle)
         current_name = str(getattr(current_process, "name", ""))
         raw_nozzles = str(bundle.full_config_value("nozzle_diameter") or "").split(",")
-        nozzle = measured.nozzle_tag(raw_nozzles[slot] if len(raw_nozzles) > slot else raw_nozzles[0])
-        sliced_nozzle = measured.nozzle_tag(result.setting("nozzle_diameter", slot))
+        nozzle_index = ctx["head"] - 1 if ctx["head"] is not None else slot
+        nozzle = measured.nozzle_tag(raw_nozzles[nozzle_index] if nozzle_index < len(raw_nozzles) else raw_nozzles[0])
+        sliced_nozzle = measured.nozzle_tag(result.setting("nozzle_diameter", nozzle_index))
         sliced_presets = {item["extruder"]: find_filament(bundle, item["name"]) for item in ctx["filaments"]}
         if (chosen is None or str(chosen.name) != ctx["filament"] or ctx["filament"] != data.get("filament")
                 or not current_name or ctx["process"] not in (current_name, re.sub(r"^_local/[^/]+/", "", current_name))
@@ -1355,6 +1395,9 @@ class Tab:
         spool = data.get("spoolman_id")
         meta = preset_meta(preset, base_name, base_config, values, identity,
                            spool if isinstance(spool, int) and not isinstance(spool, bool) else None)
+        bed_range = preflight.declared_bed_range(data.get("bed_range"))
+        if bed_range is not None:
+            meta["bed_range"] = bed_range
         if cooled:
             meta["cooling"] = mode
         plain = bare_filament(preset, identity, printer["name"])

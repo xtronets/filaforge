@@ -32,6 +32,9 @@ ROLES = {
 _NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)"
 _WORD = re.compile(r"([A-Za-z])(" + _NUM + r")")
 _TIME = re.compile(r"(?:(\d+)d\s*)?(?:(\d+)h\s*)?(?:(\d+)m\s*)?(?:(\d+)s)?")
+FLOW_ROLES = ("outer_wall", "inner_wall", "overhang", "sparse_infill", "solid_infill", "top_surface",
+              "bottom_surface", "bridge", "internal_bridge", "gap_infill", "support", "support_interface", "brim")
+_FLOW_ROLE_SET = frozenset(FLOW_ROLES)
 
 
 def duration(text):
@@ -64,6 +67,8 @@ class RoleStats:
             self.max_flow = max(self.max_flow, flow)
             key = round(flow, 2)
             self.hist[key] = self.hist.get(key, 0.0) + seconds
+            return key
+        return None
 
     def time_above(self, flow):
         """Seconds this feature ran above flow (mm³/s)."""
@@ -88,7 +93,8 @@ class RoleStats:
 
 
 class Layer:
-    __slots__ = ("index", "z", "height", "time_feed", "retractions", "volume", "roles", "tool_retractions", "tool_volume")
+    __slots__ = ("index", "z", "height", "time_feed", "retractions", "volume", "roles", "tool_retractions",
+                 "tool_volume", "tool_peak_flow")
 
     def __init__(self, index, z=None, height=None):
         self.index = index
@@ -100,6 +106,7 @@ class Layer:
         self.roles = {}             # role -> seconds
         self.tool_retractions = {}
         self.tool_volume = {}
+        self.tool_peak_flow = {}    # same flow bins and feature scope as the report
 
     def as_dict(self):
         return {"index": self.index, "z": self.z, "height": self.height, "time_feed": round(self.time_feed, 2),
@@ -152,6 +159,26 @@ class Result:
             except ValueError:
                 pass
         return sorted(set(used) | {tool for tool, roles in self.tool_roles.items() if roles}) or sorted(self.tools) or [0]
+
+    def toolhead(self, slot):
+        """One-based toolhead for a filament slot, when recorded in the sliced configuration."""
+        mapping = self.values("filament_map")
+        if 0 <= slot < len(mapping) and mapping[slot].isdigit() and int(mapping[slot]) > 0:
+            return int(mapping[slot])
+        if len(self.values("nozzle_diameter")) == 1 or self.setting("single_extruder_multi_material") in ("1", "true"):
+            return 1
+        return None
+
+    def nozzle_type(self, slot, head):
+        if head is None:
+            return None
+        types = self.values("nozzle_volume_type")
+        kind = types[head - 1] if head <= len(types) else None
+        volumes = self.values("filament_volume_map")
+        if kind == "Hybrid" and len(volumes) == len(self.values("filament_settings_id")) and slot < len(volumes):
+            return {"0": "Standard", "1": "High Flow", "3": "TPU High Flow",
+                    "5": "E3D High Flow", "6": "Extra High Flow"}.get(volumes[slot], kind)
+        return kind
 
     def number(self, key, index=0):
         try:
@@ -388,7 +415,9 @@ def _record(out, layer, tool, role, length, seconds, volume):
         stats = roles.get(role)
         if stats is None:
             stats = roles[role] = RoleStats()
-        stats.add(length, seconds, volume)
+        flow = stats.add(length, seconds, volume)
+    if role in _FLOW_ROLE_SET and flow is not None and flow > layer.tool_peak_flow.get(tool, 0):
+        layer.tool_peak_flow[tool] = flow
     layer.volume += volume
     layer.tool_volume[tool] = layer.tool_volume.get(tool, 0.0) + volume
     layer.roles[role] = layer.roles.get(role, 0.0) + seconds

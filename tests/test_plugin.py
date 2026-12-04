@@ -696,11 +696,40 @@ class PluginTests(unittest.TestCase):
             self.assertFalse(selected["spool_unknown"])
             self.assertEqual(selected["spool_left_g"], 0)
             self.assertIn("spool_short", [finding["code"] for finding in selected["findings"]])
+            self.page._tab = self.plugin.Tab(self.page.post_message)
+            restarted = self.last("preflight", self.send(cmd="preflight"))["report"]
+            self.assertEqual(restarted["spool_suggestion"], 22)
+            self.assertIsNone(restarted["spool_left_g"])
+            self.assertNotIn("spool_short", [f["code"] for f in restarted["findings"]])
+            confirmed = self.last("preflight", self.send(cmd="preflight_spool", spool=22, **target))["report"]
+            self.assertIsNone(confirmed["spool_suggestion"])
+            self.assertEqual(confirmed["spool_left_g"], 0)
             spools.return_value = options[:1]
             missing = self.last("preflight", self.send(cmd="preflight"))["report"]
             self.assertTrue(missing["spool_unknown"])
             self.assertIsNone(missing["spool_left_g"])
             spools.assert_called_with(7)
+            self.send(cmd="preflight_spool", spool=None, **target)
+            self.assertFalse(self.plugin.read_spool_assignments())
+
+    def test_preflight_reports_head_type_and_usage_per_filament_slot(self):
+        import test_gcode
+
+        path = os.path.join(self.data, "mapped.gcode")
+        lines = test_gcode.fake_gcode(config={
+            "filament_settings_id": '"Generic PLA @K1C-all";"SUNLU PLA+ @System";"Generic PLA @K1C-all";"SUNLU PLA+ @System"',
+            "filament_map": "4,2,2,1", "nozzle_diameter": "0.4,0.6,0.4,0.8",
+            "nozzle_volume_type": "Standard,High Flow,Standard,Standard",
+        })
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("\n".join("; filament used [g] = 15,0,20,8" if line.startswith("; filament used [g]")
+                                 else line for line in lines))
+        self.plugin.Preflight.on_exported(path)
+        report = self.last("preflight", self.send(cmd="preflight"))["report"]
+        rows = [(r["extruder"], r["head"], r["nozzle"], r["nozzle_type"], r["filament_used_g"])
+                for r in report["checks"]]
+        self.assertEqual(rows, [(0, 4, 0.8, "Standard", 15), (2, 2, 0.6, "High Flow", 20),
+                                (3, 1, 0.4, "Standard", 8)])
 
     def test_calib_target(self):
         self.send(cmd="init")

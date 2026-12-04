@@ -7,6 +7,8 @@ plan uses, so the page applies it the same way (one change, into an FF preset, k
 Levels: "stop" (the print will fail or run out), "warn" (likely to show), "info" (worth knowing).
 """
 
+from .gcode import FLOW_ROLES
+from .model import DECLARED
 from .review import APPLY_KEYS
 
 WARPING = ("ABS", "ASA", "PC", "PA")
@@ -17,14 +19,20 @@ CLOSE = {"filament_flow_ratio": 0.005, "pressure_advance": 0.002, "filament_max_
          "nozzle_temperature": 0.5, "hot_plate_temp": 0.5, "hot_plate_temp_initial_layer": 0.5,
          "filament_retraction_length": 0.02, "filament_retraction_speed": 0.5, "fan_min_speed": 0.5,
          "fan_max_speed": 0.5, "chamber_temperature": 0.5}
-# features whose flow the hotend has to keep up with (skirt, ironing and the prime tower don't count)
-FLOW_ROLES = ("outer_wall", "inner_wall", "overhang", "sparse_infill", "solid_infill", "top_surface",
-              "bottom_surface", "bridge", "internal_bridge", "gap_infill", "support", "support_interface", "brim")
 # share of print time above a limit that is worth a finding, and that makes it a warning
 SHARE_INFO, SHARE_WARN = 0.01, 0.05
 NEAR_LIMIT = 0.9              # flow within 10% of the preset's max: the hotend runs at its edge
 RETRACTIONS_PER_LAYER = {"PETG": 40, "TPU": 25, "PA": 40}
 BRIM_AREA_MM2 = 2500.0        # a first layer larger than 5 × 5 cm of a warping material
+SHARED_TEMP_DELTA = 10
+BED_TEMP_KEYS = {
+    "high temp plate": "hot_plate_temp", "smooth high temp plate": "hot_plate_temp",
+    "smooth pei plate": "hot_plate_temp", "hot_plate": "hot_plate_temp",
+    "textured pei plate": "textured_plate_temp", "cool plate": "cool_plate_temp",
+    "smooth cool plate": "cool_plate_temp", "engineering plate": "eng_plate_temp",
+    "textured cool plate": "textured_cool_plate_temp", "supertack plate": "supertack_plate_temp",
+    "cool plate (supertack)": "supertack_plate_temp",
+}
 
 
 def _f(value, digits=1):
@@ -32,13 +40,27 @@ def _f(value, digits=1):
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-def _finding(code, level, vars=None, changes=None, test=None):
+def _finding(code, level, vars=None, changes=None, test=None, layers=None):
     out = {"code": code, "level": level, "vars": vars or {}}
     if changes:
         out["changes"] = changes
     if test:
         out["test"] = test
+    if layers:
+        out["layer_ranges"] = layer_ranges(layers)
     return out
+
+
+def layer_ranges(layers):
+    """Consecutive one-based layer numbers and their Z endpoints."""
+    ranges = []
+    for layer in layers:
+        number = layer.index + 1
+        if ranges and ranges[-1]["last"] + 1 == number:
+            ranges[-1].update(last=number, z_last=layer.z)
+        else:
+            ranges.append(dict(first=number, last=number, z_first=layer.z, z_last=layer.z))
+    return ranges
 
 
 def _flow_time_above(roles, limit):
@@ -58,6 +80,65 @@ def slice_summary(result):
                 for role, stats in roles.items() if role in FLOW_ROLES and stats.time), default=None)
     return {"process": result.setting("print_settings_id"), "time": result.total_time(),
             "filament_g": grams, "peak_flow": peak}
+
+
+def declared_bed_range(pick):
+    """Keep the original declared bounds and source for matching PEI bed checks."""
+    if not isinstance(pick, dict) or pick.get("kind") != DECLARED:
+        return None
+    bounds = pick.get("value")
+    if (not isinstance(bounds, (list, tuple)) or len(bounds) != 2 or
+            not all(type(value) in (float, int) and 0 <= value <= 150 for value in bounds) or bounds[0] > bounds[1]):
+        return None
+    label = pick.get("label") or pick.get("source")
+    if not isinstance(label, str) or not label.strip():
+        return None
+    return {"value": list(bounds), "kind": DECLARED, "label": label.strip()[:160]}
+
+
+def shared_temperatures(result, contexts):
+    """Compare sliced preset targets for settings shared by filaments on a plate."""
+    if len(contexts) < 2 or (result.setting("print_sequence") or "").lower() == "by object":
+        return []
+    bed_key = BED_TEMP_KEYS.get((result.setting("curr_bed_type") or "").lower())
+    checks = []
+
+    def compare(name, key, participants, target=None):
+        rows = []
+        for ctx in participants:
+            slot = ctx["extruder"]
+            temp = result.number(key, slot)
+            if temp is not None and not 0 < temp <= 150:
+                temp = None
+            declared = declared_bed_range(ctx.get("bed_range")) if target is not None else None
+            bounds = declared["value"] if declared else None
+            outside = bounds is not None and not bounds[0] <= target <= bounds[1]
+            if temp is not None or bounds is not None:
+                rows.append(dict(extruder=slot, label=ctx["label"], temp=temp, bounds=bounds,
+                                 source=declared["label"] if declared else None, outside=outside))
+        temps = [row["temp"] for row in rows if row["temp"] is not None]
+        differs = len(temps) > 1 and max(temps) - min(temps) >= SHARED_TEMP_DELTA
+        if differs or any(row["outside"] for row in rows):
+            checks.append(dict(setting=name, target=target, rows=rows))
+
+    if bed_key:
+        first = result.layers[0].tool_volume if result.layers else {}
+        first_contexts = [ctx for ctx in contexts if first.get(ctx["extruder"], 0) > 0]
+        try:
+            target = float(result.header.get("first_layer_bed_temperature", ""))
+        except ValueError:
+            target = None
+        if bed_key not in ("hot_plate_temp", "textured_plate_temp") or target is None or not 0 <= target <= 150:
+            target = None
+        compare("bed_first", bed_key + "_initial_layer", first_contexts or contexts,
+                target=target if first_contexts else None)
+        if len(result.layers) > 1:
+            compare("bed_other", bed_key, contexts)
+    if result.setting("support_chamber_temp_control") in ("1", "true"):
+        enabled = [ctx for ctx in contexts if result.setting("activate_chamber_temp_control",
+                                                             ctx["extruder"]) in ("1", "true")]
+        compare("chamber", "chamber_temperature", enabled)
+    return checks
 
 
 def check(result, ctx):
@@ -109,7 +190,8 @@ def check(result, ctx):
             changes = []        # the fix is the profile's own max flow, in "profile_behind" above
             out.append(_finding("flow_over_measured", "warn" if share >= SHARE_WARN else "info",
                                 {"share": _f(share * 100), "measured": _f(measured), "peak": _f(peak),
-                                 "role": worst, "preset": _f(preset_mvs) if preset_mvs else ""}, changes))
+                                 "role": worst, "preset": _f(preset_mvs) if preset_mvs else ""}, changes,
+                                layers=[lay for lay in result.layers if lay.tool_peak_flow.get(extruder, 0) > measured]))
     # 2. no measurement and the print runs at the preset's limit: a max flow test is worth it
     elif preset_mvs and printing:
         _, above = _flow_time_above(roles, preset_mvs * NEAR_LIMIT)
@@ -118,7 +200,8 @@ def check(result, ctx):
             # not a problem by itself (OrcaSlicer holds the flow there); worth it only while the limit is unchecked:
             # "accept" records the preset's limit as yours, a test measures it
             f = _finding("flow_at_limit", "info", {"share": _f(share * 100), "preset": _f(preset_mvs),
-                                                   "peak": _f(peak)}, test="mvs")
+                                                   "peak": _f(peak)}, test="mvs",
+                         layers=[lay for lay in result.layers if lay.tool_peak_flow.get(extruder, 0) > preset_mvs * NEAR_LIMIT])
             f["accept"] = {"max_volumetric_speed": preset_mvs}
             out.append(f)
 
@@ -147,7 +230,7 @@ def check(result, ctx):
                 changes = [{"target": "process", "key": "reduce_crossing_wall", "before": "0", "after": "1"}]
             out.append(_finding("retractions", "warn", {"layers": str(len(busy)), "max": str(worst.tool_retractions[extruder]),
                                                         "z": _f(worst.z or 0, 2), "cls": cls, "limit": str(limit)},
-                                changes))
+                                changes, layers=busy))
 
     # 5. a large first layer of a warping material with no brim
     if cls in WARPING and result.layers:
