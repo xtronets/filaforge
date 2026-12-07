@@ -20,18 +20,22 @@ i z Twoich własnych pomiarów. Przy każdej wartości widać, skąd pochodzi i 
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
-## Nowości w 0.9.2
+## Nowości w 0.9.5
 
-- **Kontrola każdego filamentu.** W raporcie wybierasz filament i widzisz jego przepływ, retrakcje i udział
-  w pierwszej warstwie. Poprawki wymagają aktualnego raportu oraz zgodnego filamentu, drukarki i procesu.
-- **Pomiary dla Twojej drukarki.** FilaForge dobiera kalibrację według dokładnej nazwy modelu lub presetu
-  drukarki i średnicy dyszy. Przeliczanie procesu zachowuje oddzielne ustawienia wariantów ekstruderów.
-- **Spoolman.** Gdy FilaForge nie rozpozna założonej szpuli, stan filamentu w raporcie jest nieznany.
-  Zapis ustawień używa wartości zatwierdzonych w podglądzie dla wybranego filamentu i sekcji.
-- **Pięć nowych języków.** Niemiecki, czeski, słowacki, ukraiński i francuski. Język wybierzesz w ustawieniach
-  lub automatycznie według języka systemu.
+- **Jedna tabela dla całej płyty.** Kontrola pokazuje użyte głowice lub sloty z filamentem, dyszą, zużyciem,
+  zapasem na szpuli i najważniejszą uwagą. Kliknięcie wiersza otwiera szczegóły tego filamentu.
+- **Pokaż warstwy.** Przy uwagach o przepływie i retrakcjach widać zakresy warstw i wysokości Z, w których
+  problem występuje.
+- **Szpule ze Spoolmana.** Wskazujesz szpulę założoną w każdej głowicy i slocie, a FilaForge porównuje jej
+  zapas ze zużyciem. Po ponownym uruchomieniu proponuje ostatnią szpulę i liczy zapas dopiero po potwierdzeniu.
+- **Wspólne temperatury przy kilku filamentach.** Różnice temperatur stołu (pierwsza i kolejne warstwy) oraz
+  komory między presetami, a przy zapisanym zakresie dla płyty PEI także cel pierwszej warstwy poza zakresem.
+- **Podgląd zmian procesu.** Przed zapisem widzisz, co się zmieni. **Zapisz i wybierz proces** tworzy proces
+  FF, a **Wróć do poprzedniego procesu** przywraca poprzedni.
+- **Porównanie dwóch ostatnich cięć** tej samej płyty: proces, czas druku, zużycie i najwyższe p99 przepływu.
+- **Siedem języków interfejsu**: polski, angielski, niemiecki, czeski, słowacki, ukraiński i francuski.
 
-Zobacz [wydanie 0.9.2](https://github.com/xtronets/filaforge/releases/tag/v0.9.2) i [pełny changelog](CHANGELOG.md).
+Pełna lista zmian od 0.9.1 jest w [CHANGELOG.md](CHANGELOG.md).
 
 ## Spis treści
 
@@ -187,23 +191,39 @@ karta techniczna i Twój pomiar. Zastępują tylko wartość z ogólnego presetu
 
 Orka zgłasza wtyczce każdy wyeksportowany G-code, także podgląd po cięciu. FilaForge czyta go w tle, nie
 spowalniając Orki, i liczy: czas, zużycie filamentu (osobno dla każdego ekstrudera), warstwy, retrakcje
-i przepływ w mm³/s dla każdego rodzaju ruchu. Szczyty liczy jako p99, żeby pojedyncze krótkie odcinki nie
-dawały fałszywych alarmów.
+(także firmware `G10`/`G11`) i przepływ w mm³/s dla każdego rodzaju ruchu. Szczyty liczy jako p99, żeby
+pojedyncze krótkie odcinki nie dawały fałszywych alarmów. Przy pierwszym uruchomieniu Orka pyta o zgodę na
+odczyt folderu `orcaslicer_model`, w którym zapisuje podgląd G-code. Zgoda jest zapamiętywana.
 
-Potem sprawdza:
+Na górze raportu jest tabela użytych głowic lub slotów: filament, dysza, zużycie, zapas na szpuli
+i najważniejsza uwaga. Kliknij wiersz, żeby zobaczyć szczegóły tego filamentu. Potem FilaForge sprawdza:
 
 | Uwaga | Kiedy | Co możesz zrobić |
 |---|---|---|
 | Profil nie zgadza się z pomiarami | wartość w presecie różni się od Twojego pomiaru | **Popraw**: zapis w presecie FF |
-| Przepływ ponad pomiar | p99 rodzaju ruchu przekracza zmierzony limit | **Przelicz proces i użyj** |
+| Przepływ ponad pomiar | p99 rodzaju ruchu przekracza zmierzony limit | **Podgląd zmian procesu**, potem **Zapisz i wybierz proces** |
 | Druk na granicy presetu | brak pomiaru, a ruchy dochodzą do limitu presetu | **Limit jest sprawdzony** albo **Wpisz wynik testu** |
-| Za mało filamentu | szpula ze Spoolmana nie wystarczy albo wystarczy na styk | wymień szpulę |
+| Za mało filamentu | wskazana szpula ze Spoolmana nie wystarczy albo wystarczy na styk | wymień szpulę |
 | Dużo retrakcji | PETG, TPU, PA ponad próg na warstwę | **Popraw**: omijanie ścian przy przejazdach |
 | Pierwsza warstwa bez brzegu | ABS, ASA, PC, PA z dużą pierwszą warstwą | **Popraw**: brzeg zewnętrzny |
+| Różne temperatury materiałów | kilka filamentów z różną temperaturą stołu lub komory | dobierz wspólną wartość |
 
-W wydruku wielomateriałowym wybierz filament w raporcie, aby zobaczyć jego wyniki. FilaForge sprawdza aktualność
-raportu i zgodność filamentu, drukarki i procesu przed poprawką lub potwierdzeniem limitu. Poprawki zapisują się
-w presetach i procesach FF. Po zastosowaniu poprawki potnij płytę ponownie i sprawdź nowy raport.
+- **Pokaż warstwy** przy uwagach o przepływie i retrakcjach rozwija zakresy warstw i wysokości Z.
+- **Tabela przepływu** pokazuje średnią, p95 i p99 każdego rodzaju ruchu. Czerwony: ponad limit filamentu,
+  pomarańczowy: od 90% limitu, niebieski: ruchy hamowane przez limit presetu niższy niż Twój pomiar.
+- **Szpula.** Szpulę założoną w głowicy lub slocie wybierasz z listy Spoolmana. FilaForge zapamiętuje wybór dla
+  drukarki, głowicy i slotu, a po ponownym uruchomieniu proponuje go do potwierdzenia. Bez wskazanej szpuli
+  zapas jest nieznany: FilaForge nie zgaduje, która szpula jest w drukarce.
+- **Wspólne temperatury.** Przy kilku filamentach porównuje temperaturę stołu (pierwsza i kolejne warstwy)
+  i komory z presetów. Gdy płyta PEI ma zapisany zakres, pokazuje też cel pierwszej warstwy spoza zakresu.
+- **Porównanie cięć.** Dwa ostatnie cięcia tej samej płyty obok siebie: proces, czas, zużycie i najwyższe p99.
+- **Proces.** Podgląd pokazuje zmiany pogrupowane według wariantów ekstrudera. Po zapisie proces FF jest
+  wybrany w Orce, a **Wróć do poprzedniego procesu** cofa wybór w bieżącej sesji. Nieaktualny podgląd, np. po
+  zmianie drukarki, jest odrzucany.
+
+Poprawki działają tylko na aktualnym raporcie i przy zgodnym filamencie, drukarce i procesie. Zapisują się
+w presetach i procesach FF, a Twoje zostają nietknięte. Po poprawce potnij płytę ponownie. **Sprawdź ponownie**
+ponawia odczyt ostatniego G-code, np. po zatwierdzeniu zgody na folder.
 
 ## Defekty wydruku
 
@@ -388,9 +408,11 @@ ten adres i poprosi o niego przy następnym uruchomieniu Orki. Do tego czasu mo�
 - **„Ustaw adres Spoolmana w Ustawieniach.”** Wpisz adres Spoolmana w **Ustawienia** albo skonfiguruj go w Spoolerze.
 - **Karta TDS z nowej strony nie chce się pobrać.** Uruchom Orkę ponownie i zezwól na nowy adres albo wybierz plik PDF.
 - **Brak presetu producenta.** FilaForge użyje ogólnego presetu materiału i powie o tym w pasku źródeł.
-- **„Local bundle contains an invalid preset”.** Od 0.7.1 FilaForge naprawia to sam (w 0.9.0 doszła przyczyna z kolorem filamentu): preset, którego Orka nie
+- **„Local bundle contains an invalid preset”.** Od 0.7.1 FilaForge naprawia to sam (od 0.9.0 także przyczynę z kolorem filamentu): preset, którego Orka nie
   przyjmuje, robi samodzielnym albo odkłada do Historii, a wartość, której nie przyjmuje, bierze z presetu
   bazowego. Jeśli błąd zostaje, dołącz do zgłoszenia plik z folderu `refused/`.
+- **Kontrola nic nie pokazuje po cięciu.** Orka zablokowała odczyt G-code. Zatwierdź prośbę o dostęp do folderu
+  `orcaslicer_model` (albo uruchom Orkę ponownie, żeby pojawiła się znowu) i kliknij **Sprawdź ponownie**.
 - **Coś poszło nie tak.** Szczegóły są w `<dane Orki>/filaforge/filaforge.log`. Zgłoś błąd w
   [Issues](https://github.com/xtronets/filaforge/issues) i dołącz ten plik.
 

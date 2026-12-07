@@ -20,18 +20,21 @@ measurements. Every value shows where it came from and how sure it is.
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
-## New in 0.9.2
+## New in 0.9.5
 
-- **Pre-flight checks for every filament.** Select a filament in the report to see its flow, retractions and
-  first-layer contribution. Applying fixes requires a current report and a matching filament, printer and process.
-- **Measurements for your printer.** FilaForge matches calibrations by exact printer model or preset name and
-  nozzle diameter. Recalculating a print process preserves separate settings for extruder variants.
-- **Spoolman.** If the loaded spool cannot be identified, the report marks remaining filament as unknown.
-  Spoolman writes use the values confirmed in the preview for the selected filament and section.
-- **Five new languages.** German, Czech, Slovak, Ukrainian and French. Select a language in Settings or use
-  automatic language detection.
+- **One table for the whole plate.** The check lists the toolheads or slots in use with the filament, nozzle,
+  usage, spool remaining and the top finding. Select a row to see that filament's details.
+- **Show layers.** Flow and retraction findings show the layer and Z-height ranges where the problem occurs.
+- **Spoolman spools.** Select the spool loaded in each toolhead and slot, and FilaForge compares what's left
+  with what the print needs. After a restart it suggests the last spool and counts it once you confirm.
+- **Shared temperatures with several filaments.** Differences in bed (first and later layers) and chamber
+  temperatures between presets, and, with a saved PEI plate range, a first-layer target outside that range.
+- **Process change preview.** See what will change before saving. **Save and select process** creates an FF
+  process, and **Return to previous process** brings back the one you had.
+- **Compare the last two slices** of the same plate: process, print time, filament used and the highest p99 flow.
+- **Seven interface languages**: Polish, English, German, Czech, Slovak, Ukrainian and French.
 
-See the [0.9.2 release](https://github.com/xtronets/filaforge/releases/tag/v0.9.2) and the [full changelog](CHANGELOG.md).
+The full list of changes since 0.9.1 is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
 
@@ -182,23 +185,39 @@ own measurement win over them; they only replace the value of the material's gen
 
 OrcaSlicer tells the plugin about every exported G-code, including the preview after slicing. FilaForge reads
 it in the background, without slowing OrcaSlicer down, and works out the time, filament used (per extruder),
-layers, retractions and the flow in mm³/s for every kind of move. Peaks are taken as p99, so single short
-segments don't raise false alarms.
+layers, retractions (firmware `G10`/`G11` too) and the flow in mm³/s for every kind of move. Peaks are taken as
+p99, so single short segments don't raise false alarms. On the first run OrcaSlicer asks for permission to read
+the `orcaslicer_model` folder, where it writes the G-code preview. The permission is remembered.
 
-Then it checks:
+The report opens with a table of the toolheads or slots in use: filament, nozzle, usage, spool remaining and the
+top finding. Select a row to see that filament's details. Then FilaForge checks:
 
 | Finding | When | What you can do |
 |---|---|---|
 | Profile doesn't match your measurements | a preset value differs from your measurement | **Fix**: saved in an FF preset |
-| Flow above your measurement | a kind of move's p99 is over the measured limit | **Recalculate the process and use it** |
+| Flow above your measurement | a kind of move's p99 is over the measured limit | **Preview process changes**, then **Save and select process** |
 | Printing at the preset's limit | no measurement, and moves reach the preset's limit | **The limit is checked** or **Enter the test result** |
-| Not enough filament | the Spoolman spool won't last, or only just | change the spool |
+| Not enough filament | the selected Spoolman spool won't last, or only just | change the spool |
 | Many retractions | PETG, TPU, PA over the per-layer threshold | **Fix**: avoid crossing walls on travel |
 | First layer without a brim | ABS, ASA, PC, PA with a large first layer | **Fix**: outer brim |
+| Different material temperatures | several filaments with different bed or chamber temperatures | pick a shared value |
 
-For a multi-material print, select a filament in the report to see its results. FilaForge checks that the report
-is current and that the filament, printer and process match before applying fixes or confirming the flow limit.
-Fixes are saved in FF presets and processes. After applying a fix, slice the plate again and check the new report.
+- **Show layers** on flow and retraction findings expands the layer and Z-height ranges.
+- **The flow table** shows mean, p95 and p99 for every kind of move. Red: above the filament's limit, orange:
+  from 90% of it, blue: moves held back by a preset limit lower than your measurement.
+- **The spool.** Pick the spool loaded in a toolhead or slot from Spoolman. FilaForge remembers it per printer,
+  toolhead and slot and suggests it again after a restart, for you to confirm. Without a selected spool the
+  remaining weight is unknown: FilaForge doesn't guess which spool is loaded.
+- **Shared temperatures.** With several filaments it compares the bed (first and later layers) and chamber
+  temperatures of their presets. With a saved PEI plate range it also flags a first-layer target outside it.
+- **Comparing slices.** The last two slices of the same plate side by side: process, time, usage and highest p99.
+- **The process.** The preview groups changes by extruder variant. After saving, the FF process is selected in
+  OrcaSlicer, and **Return to previous process** undoes that during the session. A stale preview, e.g. after
+  changing the printer, is rejected.
+
+Fixes only work on a current report with a matching filament, printer and process. They are saved in FF presets
+and processes; yours stay untouched. Slice the plate again after a fix. **Check again** repeats the read of the
+last G-code, e.g. after you approve the folder permission.
 
 ## Print defects
 
@@ -387,6 +406,8 @@ the PDF file instead.
 - **"Local bundle contains an invalid preset".** Since 0.7.1 FilaForge fixes this itself (0.9.0 adds the filament colour cause): a preset OrcaSlicer
   refuses is made standalone or set aside into History, and a value it refuses is taken from the base preset.
   If the error stays, attach the file from the `refused/` folder to your report.
+- **The check shows nothing after slicing.** OrcaSlicer blocked the G-code read. Approve the access prompt for
+  the `orcaslicer_model` folder (or restart OrcaSlicer to see it again) and click **Check again**.
 - **Something went wrong.** Details are in `<OrcaSlicer data>/filaforge/filaforge.log`. Report it in
   [Issues](https://github.com/xtronets/filaforge/issues) with that file attached.
 
