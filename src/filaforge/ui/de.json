@@ -507,7 +507,22 @@
     "a_first_layer_cleaned_no": "Nein",
     "a_warping_cleaned_unknown": "Unbekannt",
     "a_warping_cleaned_yes": "Ja",
-    "a_warping_cleaned_no": "Nein"
+    "a_warping_cleaned_no": "Nein",
+    "d_calc": "Berechnen",
+    "d_rows_add": "Messung hinzufügen",
+    "d_rows_note": "Mit dem Messschieber messen. Zwei verschiedene Außenmaße (z. B. 20 und 100 mm) unterscheiden die Schrumpfung des Materials von versetzten Wänden.",
+    "df_applied": "In „{name}“ gespeichert. Erneut drucken und sagen, ob es geholfen hat.",
+    "df_created": "„{name}“ erstellt. Wähle es vor dem Druck unter Vorbereiten aus.",
+    "df_noted": "Notiert. Sag nach dem Druck, ob es geholfen hat.",
+    "dn_kept": "Beibehalten.",
+    "el_bad": "hat nicht geholfen bei: {names}",
+    "el_good": "hat geholfen bei: {names}",
+    "po_tip": "„Unverändert“ und „Schlechter“ machen die Änderung rückgängig. „Besser“ und „Behoben“ behalten sie und speichern sie in deinen Messungen.",
+    "rv_duplicate": "Gleiche Einstellungen wie: {others}.",
+    "rv_from": "im Preset {name}",
+    "rv_temp_range": "Düsentemperatur {temp} °C liegt außerhalb des Preset-Bereichs {low}–{high} °C.",
+    "wall_label": "Dicke einer einzelnen Wand (mm, optional)",
+    "wall_note": "Drucke einen Würfel im Vasenmodus (Spirale) und miss die Wand an mehreren Stellen mit dem Messschieber. Daraus wird das Flussverhältnis genau berechnet."
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",

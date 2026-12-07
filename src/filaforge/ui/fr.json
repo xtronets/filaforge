@@ -507,7 +507,22 @@
     "a_first_layer_cleaned_no": "Non",
     "a_warping_cleaned_unknown": "Je ne sais pas",
     "a_warping_cleaned_yes": "Oui",
-    "a_warping_cleaned_no": "Non"
+    "a_warping_cleaned_no": "Non",
+    "d_calc": "Calculer",
+    "d_rows_add": "Ajouter une mesure",
+    "d_rows_note": "Mesurez au pied à coulisse. Deux dimensions extérieures différentes (par ex. 20 et 100 mm) distinguent le retrait du matériau de parois décalées.",
+    "df_applied": "Enregistré dans « {name} ». Réimprimez et dites si cela a aidé.",
+    "df_created": "« {name} » créé. Sélectionnez-le dans Préparer avant d’imprimer.",
+    "df_noted": "Noté. Après l’impression, dites si cela a aidé.",
+    "dn_kept": "Conservé.",
+    "el_bad": "n’a pas aidé pour : {names}",
+    "el_good": "a aidé pour : {names}",
+    "po_tip": "« Inchangé » et « Pire » annulent la modification. « Mieux » et « Corrigé » la conservent et l’enregistrent dans vos mesures.",
+    "rv_duplicate": "Mêmes réglages que : {others}.",
+    "rv_from": "dans le préréglage {name}",
+    "rv_temp_range": "La température de buse {temp} °C est hors de la plage du préréglage {low}–{high} °C.",
+    "wall_label": "Épaisseur d’une paroi simple (mm, facultatif)",
+    "wall_note": "Imprimez un cube en mode vase (spirale) et mesurez la paroi au pied à coulisse à plusieurs endroits. Le ratio de débit en est calculé exactement."
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",

@@ -507,7 +507,22 @@
     "a_first_layer_cleaned_no": "Ne",
     "a_warping_cleaned_unknown": "Nevím",
     "a_warping_cleaned_yes": "Ano",
-    "a_warping_cleaned_no": "Ne"
+    "a_warping_cleaned_no": "Ne",
+    "d_calc": "Vypočítat",
+    "d_rows_add": "Přidat měření",
+    "d_rows_note": "Změřte posuvným měřítkem. Dva různé vnější rozměry (např. 20 a 100 mm) odliší smrštění materiálu od posunutých stěn.",
+    "df_applied": "Uloženo do „{name}“. Vytiskněte znovu a řekněte, zda to pomohlo.",
+    "df_created": "Vytvořeno „{name}“. Před tiskem ho vyberte v Přípravě.",
+    "df_noted": "Zaznamenáno. Po tisku řekněte, zda to pomohlo.",
+    "dn_kept": "Ponecháno.",
+    "el_bad": "nepomohlo u: {names}",
+    "el_good": "pomohlo u: {names}",
+    "po_tip": "„Stejné“ a „Horší“ změnu vrátí. „Lepší“ a „Opraveno“ ji ponechají a uloží do vašich měření.",
+    "rv_duplicate": "Stejná nastavení jako: {others}.",
+    "rv_from": "v presetu {name}",
+    "rv_temp_range": "Teplota trysky {temp} °C je mimo rozsah presetu {low}–{high} °C.",
+    "wall_label": "Tloušťka jedné stěny (mm, nepovinné)",
+    "wall_note": "Vytiskněte kostku v režimu vázy (spirála) a změřte stěnu posuvným měřítkem na několika místech. Z toho se přesně vypočítá poměr průtoku."
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",

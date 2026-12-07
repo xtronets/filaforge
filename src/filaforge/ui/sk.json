@@ -507,7 +507,22 @@
     "a_first_layer_cleaned_no": "Nie",
     "a_warping_cleaned_unknown": "Neviem",
     "a_warping_cleaned_yes": "Áno",
-    "a_warping_cleaned_no": "Nie"
+    "a_warping_cleaned_no": "Nie",
+    "d_calc": "Vypočítať",
+    "d_rows_add": "Pridať meranie",
+    "d_rows_note": "Zmerajte posuvným meradlom. Dva rôzne vonkajšie rozmery (napr. 20 a 100 mm) odlíšia zmrštenie materiálu od posunutých stien.",
+    "df_applied": "Uložené do „{name}“. Vytlačte znova a povedzte, či to pomohlo.",
+    "df_created": "Vytvorené „{name}“. Pred tlačou ho vyberte v Príprave.",
+    "df_noted": "Zaznamenané. Po tlači povedzte, či to pomohlo.",
+    "dn_kept": "Ponechané.",
+    "el_bad": "nepomohlo pri: {names}",
+    "el_good": "pomohlo pri: {names}",
+    "po_tip": "„Rovnaké“ a „Horšie“ zmenu vrátia. „Lepšie“ a „Opravené“ ju ponechajú a uložia do vašich meraní.",
+    "rv_duplicate": "Rovnaké nastavenia ako: {others}.",
+    "rv_from": "v presete {name}",
+    "rv_temp_range": "Teplota trysky {temp} °C je mimo rozsahu presetu {low}–{high} °C.",
+    "wall_label": "Hrúbka jednej steny (mm, nepovinné)",
+    "wall_note": "Vytlačte kocku v režime vázy (špirála) a zmerajte stenu posuvným meradlom na niekoľkých miestach. Z toho sa presne vypočíta pomer prietoku."
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",
