@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.5.1
+
+### Polski
+
+- Interfejs po niemiecku, czesku, słowacku, ukraińsku i francusku ma przetłumaczone ostatnie 15 tekstów, które wyświetlały się po angielsku: komunikaty po poprawce defektu, wynik wydruku, kalkulator wymiarów i grubość ściany oraz uwagi przeglądu presetów.
+
+### English
+
+- The German, Czech, Slovak, Ukrainian and French interface now translates the last 15 strings that showed in English: messages after a defect fix, the print outcome, the dimension calculator and wall thickness, and preset review notes.
+
 ## 0.9.5
 
 ### Polski
