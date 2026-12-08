@@ -34,6 +34,10 @@ jobs:
       - name: Release tag matches VERSION
         run: |
           version=$(python -c "import re,pathlib;print(re.search(r'^VERSION = \"([^\"]+)\"', pathlib.Path('src/filaforge/plugin.py').read_text(), re.M).group(1))")
+          if ! echo "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+            echo "::error::VERSION $version is not SemVer (MAJOR.MINOR.PATCH); Orca Cloud refuses it"
+            exit 1
+          fi
           if [ "${TAG#v}" != "$version" ]; then
             echo "::error::Release tag $TAG does not match VERSION $version in src/filaforge/plugin.py"
             exit 1
