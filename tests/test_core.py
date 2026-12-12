@@ -902,3 +902,13 @@ class JournalTests(unittest.TestCase):
         self.assertTrue(j.remove(j.entries()[0]["id"]))
         self.assertFalse(j.remove(first["id"]))
         self.assertEqual(j.entries(), [])
+
+
+class SpoolmanReadBackTests(unittest.TestCase):
+    def test_fans_written_by_filaforge_are_not_tested_values(self):
+        import json as _json
+        from filaforge.core import spoolman
+        filament = {"name": "Easy PA", "extra": {spoolman.FIELD: _json.dumps(_json.dumps(
+            {"Snapmaker U1": {"fan_max_speed": "40", "fan_min_speed": "0", "nozzle_temperature": "265"}}))}}
+        keys = {o.key for o in spoolman.tested(filament, "Snapmaker U1 (0.4 nozzle)", "Snapmaker U1")}
+        self.assertEqual(keys, {"nozzle_temp"})

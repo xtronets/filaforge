@@ -23,8 +23,11 @@ TESTED_KEYS = {
     "filament_flow_ratio": "flow_ratio", "pressure_advance": "pressure_advance",
     "filament_max_volumetric_speed": "max_volumetric_speed", "nozzle_temperature": "nozzle_temp",
     "hot_plate_temp": "bed_temp", "filament_retraction_length": "retraction_length",
-    "filament_retraction_speed": "retraction_speed", "fan_min_speed": "fan_min", "fan_max_speed": "fan_max",
+    "filament_retraction_speed": "retraction_speed",
 }
+# The part fan is not read back: it is a material habit (Materials), not a test result. FilaForge writes the fans it
+# proposes into orca_settings itself, and reading them back as tested locked the first proposal in for good, so a
+# changed Materials table never reached the filament again.
 # Spooler's own calibration fields (extra, number) -> canonical key
 CALIBRATION_FIELDS = {"orca_flow_ratio": "flow_ratio", "orca_pressure_advance": "pressure_advance",
                       "orca_max_volumetric_speed": "max_volumetric_speed"}
