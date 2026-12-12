@@ -1,16 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.9.7
 
 ### Polski
 
 - **Kontrola chłodzenia** (opcja w ustawieniach): za krótkie warstwy, za słaby nawiew na nawisach i mostach oraz za mocny nawiew przy ABS, ASA, PC i PA, z poprawką jednym kliknięciem. Parser G-code czyta nawiew (M106/M107) dla każdego rodzaju ruchu.
 - **Dziennik wydruków** (opcja w ustawieniach): wynik wydruku zapisany przy raporcie Kontroli. Z co najmniej 5 wpisów dla drukarki i materiału FilaForge uczy się progów przepływu, retrakcji i krótkich warstw, od których pojawiały się defekty, i ostrzega przed nimi.
+- Większe i czytelniejsze przyciski w nagłówku.
 
 ### English
 
 - **Cooling check** (option in the settings): layers too short, too little fan on overhangs and bridges, and too much fan on ABS, ASA, PC and PA, each with a one-click fix. The G-code reader records the part fan (M106/M107) per kind of move.
 - **Print journal** (option in the settings): the outcome of a print logged with its check report. From at least 5 entries for a printer and material FilaForge learns the flow, retraction and short-layer limits from which defects showed up, and warns about them.
+- Larger, clearer header buttons.
 
 ## 0.9.6
 

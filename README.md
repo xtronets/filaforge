@@ -20,6 +20,16 @@ i z Twoich własnych pomiarów. Przy każdej wartości widać, skąd pochodzi i 
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
+## Nowości w 0.9.7
+
+- **Kontrola chłodzenia** (opcja): za krótkie warstwy, za słaby nawiew na nawisach i mostach oraz za mocny nawiew przy
+  ABS, ASA, PC i PA, każda uwaga z poprawką jednym kliknięciem.
+- **Dziennik wydruków** (opcja): zapisujesz, jak wyszedł wydruk, a FilaForge uczy się z Twoich wydruków progów,
+  od których pojawiały się defekty, i ostrzega przed nimi.
+- Obie funkcje włączasz w **Ustawieniach → Funkcje dodatkowe**. Szczegóły w sekcji
+  [Funkcje dodatkowe](#funkcje-dodatkowe-włączane-w-ustawieniach).
+- Większe i czytelniejsze przyciski w nagłówku.
+
 ## Nowości w 0.9.5
 
 - **Jedna tabela dla całej płyty.** Kontrola pokazuje użyte głowice lub sloty z filamentem, dyszą, zużyciem,

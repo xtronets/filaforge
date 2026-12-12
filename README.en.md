@@ -20,6 +20,16 @@ measurements. Every value shows where it came from and how sure it is.
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
+## New in 0.9.7
+
+- **Cooling check** (option): layers too short, too little fan on overhangs and bridges, and too much fan on ABS, ASA,
+  PC and PA, each finding with a one-click fix.
+- **Print journal** (option): log how a print came out, and FilaForge learns from your prints the limits defects
+  showed up from, and warns about them.
+- Switch both on in **Settings → Optional features**. Details in
+  [Optional features](#optional-features-switched-on-in-the-settings).
+- Larger, clearer header buttons.
+
 ## New in 0.9.5
 
 - **One table for the whole plate.** The check lists the toolheads or slots in use with the filament, nozzle,
