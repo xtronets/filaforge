@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.9
+
+### Polski
+
+- Zmiany w **Materiałach** docierają do filamentu: wentylatory, które FilaForge wcześniej zapisał w Spoolmanie, nie są już odczytywane jako Twoje pomiary i nie blokują nowych wartości z tabeli.
+- Zapis w **Materiałach** od razu przelicza otwarty filament, bez ponownego wyszukiwania.
+
+### English
+
+- **Materials** changes reach the filament: fans FilaForge wrote to Spoolman earlier are no longer read back as your measurements, so they don't lock out new values from the table.
+- Saving **Materials** recalculates the open filament at once, without another search.
+
 ## 0.9.8
 
 ### Polski
