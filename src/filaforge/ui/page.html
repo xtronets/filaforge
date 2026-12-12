@@ -198,6 +198,10 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 .pf-shared td.outside { color: var(--bad); }
 .pf-layer-map { margin-top: 7px; }
 .pf-layers { max-height: 220px; overflow: auto; }
+.pf-journal { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.pf-journal .go { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.pf-journal ul { margin: 4px 0 0; padding-left: 18px; }
+.pf-journal .jr-entry { display: flex; gap: 8px; align-items: center; }
 .pf-legend { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .pf-legend .over { color: var(--bad); font-weight: 650; } .pf-legend .near { color: var(--estimated); font-weight: 650; }
 .pf-flow td.capped, .pf-legend .capped { color: var(--declared); font-weight: 650; }
@@ -422,6 +426,12 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
       <select id="s-language"><option value="auto" data-t="language_auto">Auto</option><option value="pl">Polski</option><option value="en">English</option>
         <option value="de">Deutsch</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="uk">Українська</option><option value="fr">Français</option></select></div>
     <label class="row" style="justify-content:flex-start;gap:8px"><input type="checkbox" id="s-online" style="flex:none"><span data-t="online"></span></label>
+    <div class="field" style="margin-top:12px"><label data-t="opt_title"></label>
+      <label class="row" style="justify-content:flex-start;gap:8px;align-items:flex-start"><input type="checkbox" id="s-cooling" style="flex:none;margin-top:3px">
+        <span><b data-t="opt_cooling"></b><br><span class="note" data-t="opt_cooling_note"></span></span></label>
+      <label class="row" style="justify-content:flex-start;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="s-journal" style="flex:none;margin-top:3px">
+        <span><b data-t="opt_journal"></b><br><span class="note" data-t="opt_journal_note"></span></span></label>
+    </div>
   </div>
   <div class="foot"><button class="secondary" data-close data-t="cancel"></button><button id="btn-settings-save" data-t="save"></button></div>
 </dialog>
@@ -472,6 +482,7 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
       </div>
     </div>
     <div class="df-plan" id="pf-list"></div>
+    <div id="pf-journal" class="pf-journal" hidden></div>
     <details id="pf-flow-box" hidden><summary data-t="pf_flow"></summary><table class="pf-flow" id="pf-flow"></table><div class="pf-legend" id="pf-legend"></div></details>
   </div>
   <div class="foot"><button class="secondary" id="btn-pf-again" data-t="pf_again" style="margin-right:auto"></button><button id="btn-pf-undo" class="secondary" data-t="pf_undo" hidden></button><button class="secondary" data-close data-t="close"></button></div>
@@ -526,6 +537,36 @@ const T = {
     m_target: 'Pomiary dla presetu „{name}”. Wynik testu zapisz poniżej; w Przeglądzie zobaczysz, czy preset FF trzeba poprawić.',
     pf_p99: 'Przepływ, którego ruch nie przekracza przez 99% swojego czasu (pojedyncze krótkie odcinki pomijane)',
     pf_legend: 'Limit: {lim} mm³/s ({src}). <span class="over">Na czerwono</span> ponad limit, <span class="near">na pomarańczowo</span> od {near} mm³/s, czyli na granicy.',
+    opt_title: "Funkcje dodatkowe",
+    opt_cooling: "Kontrola chłodzenia",
+    opt_cooling_note: "Kontrola przed wydrukiem sprawdza też za krótkie warstwy, nawiew na nawisach i mostach oraz zbyt mocny nawiew przy ABS, ASA, PC i PA.",
+    opt_journal: "Dziennik wydruków",
+    opt_journal_note: "Po wydruku zapisujesz w Kontroli, jak wyszedł. Z Twoich wydruków FilaForge uczy się, od jakich wartości pojawiają się defekty na danej drukarce i materiale, i ostrzega przed nimi.",
+    pf_short_layers: "Za krótkie warstwy",
+    pfw_short_layers: "{n} warstw drukuje się krócej niż {min_time} s (najkrótsza {shortest} s, Z {z} mm). Orka nie mogła ich bardziej zwolnić, więc nie zdążą ostygnąć i mogą się deformować. Pomoże niższa minimalna prędkość albo kilka sztuk naraz na płycie.",
+    pf_bridge_fan_low: "Za słaby nawiew na nawisach",
+    pfw_bridge_fan_low: "Nawisy i mosty ({seconds} s druku) idą średnio przy {fan}% nawiewu, a {cls} potrzebuje co najmniej {need}%. Mogą opadać i się zawijać.",
+    pf_fan_warping: "Za mocny nawiew",
+    pfw_fan_warping: "{cls} drukuje się średnio przy {fan}% nawiewu. Powyżej {cap}% warstwy słabo się łączą i pękają.",
+    pf_journal_risk: "Twoje wydruki ostrzegają",
+    pfw_journal_risk: "Defekt „{defect}” pojawiał się na tej drukarce przy {metric} od {limit}: w {bad} z {total} takich wydruków. Ten wydruk ma {value}.",
+    jm_peak_flow: "przepływie p99 (mm³/s)",
+    jm_retractions: "średniej liczbie retrakcji na warstwę",
+    jm_short_layers: "udziale za krótkich warstw (%)",
+    jr_title: "Dziennik wydruków",
+    jr_ask: "Jak wyszedł ten wydruk?",
+    jr_ok: "Udany",
+    jr_pick: "Z problemem…",
+    jr_logged: "Zapisane w dzienniku: {outcome}.",
+    jr_outcome_ok: "udany",
+    jr_progress: "Wydruki {cls} na tej drukarce w dzienniku: {count}. Progi pojawią się od {needed} wpisów, w tym co najmniej dwóch z tym samym rodzajem defektu.",
+    jr_limits: "Twoje progi dla {cls} na tej drukarce",
+    jr_limit_row: "{defect}: od {limit} przy {metric} ({bad} z {total} wydruków)",
+    jr_recent: "Ostatnie wpisy",
+    jr_remove: "Usuń wpis",
+    jr_saved: "Zapisane w dzienniku wydruków.",
+    journal_off: "Dziennik wydruków jest wyłączony w ustawieniach.",
+    journal_bad_outcome: "Nieznany wynik wydruku.",
     pf_legend_capped: '<span class="capped">Na niebiesko</span> ruchy przycięte przez limit presetu ({cap} mm³/s): Orca je zwalnia, choć filament stopi {lim}. „Popraw” podnosi limit.',
     pf_lim_measured: 'Twój pomiar', pf_lim_preset: 'z presetu, bez pomiaru',
     pf: 'Kontrola', pf_title: 'Kontrola przed wydrukiem',
@@ -867,6 +908,36 @@ const T = {
     m_target: 'Measurements for the preset “{name}”. Save the test result below; Review shows whether the FF preset needs a fix.',
     pf_p99: 'The flow this feature stays under for 99% of its time (single short segments left out)',
     pf_legend: 'Limit: {lim} mm³/s ({src}). <span class="over">Red</span> above the limit, <span class="near">orange</span> from {near} mm³/s, at the limit.',
+    opt_title: "Optional features",
+    opt_cooling: "Cooling check",
+    opt_cooling_note: "The pre-flight check also looks for layers too short to cool, the fan on overhangs and bridges, and too much fan on ABS, ASA, PC and PA.",
+    opt_journal: "Print journal",
+    opt_journal_note: "After a print you log in the check how it came out. From your prints FilaForge learns from which values defects show up on a printer and material, and warns about them.",
+    pf_short_layers: "Layers too short",
+    pfw_short_layers: "{n} layers print in less than {min_time} s (the shortest {shortest} s, Z {z} mm). OrcaSlicer couldn’t slow them down any further, so they won’t cool in time and may deform. A lower minimum speed helps, or several copies on the plate.",
+    pf_bridge_fan_low: "Too little fan on overhangs",
+    pfw_bridge_fan_low: "Overhangs and bridges ({seconds} s of printing) run at {fan}% fan on average, and {cls} needs at least {need}%. They may droop and curl.",
+    pf_fan_warping: "Too much fan",
+    pfw_fan_warping: "{cls} prints at {fan}% fan on average. Above {cap}% the layers bond poorly and crack.",
+    pf_journal_risk: "Your prints warn",
+    pfw_journal_risk: "“{defect}” showed up on this printer with {metric} from {limit}: in {bad} of {total} such prints. This print has {value}.",
+    jm_peak_flow: "a p99 flow (mm³/s)",
+    jm_retractions: "a mean number of retractions per layer",
+    jm_short_layers: "a share of layers too short (%)",
+    jr_title: "Print journal",
+    jr_ask: "How did this print come out?",
+    jr_ok: "Good",
+    jr_pick: "With a problem…",
+    jr_logged: "Logged in the journal: {outcome}.",
+    jr_outcome_ok: "good",
+    jr_progress: "{cls} prints on this printer in the journal: {count}. Limits appear from {needed} entries, at least two of them with the same kind of defect.",
+    jr_limits: "Your limits for {cls} on this printer",
+    jr_limit_row: "{defect}: from {limit} with {metric} ({bad} of {total} prints)",
+    jr_recent: "Latest entries",
+    jr_remove: "Remove entry",
+    jr_saved: "Logged in the print journal.",
+    journal_off: "The print journal is switched off in the settings.",
+    journal_bad_outcome: "Unknown print outcome.",
     pf_legend_capped: '<span class="capped">Blue</span>: moves held back by the preset’s limit ({cap} mm³/s). OrcaSlicer slows them down although the filament melts {lim}. Fix raises the limit.',
     pf_lim_measured: 'your measurement', pf_lim_preset: 'the preset’s, not measured',
     pf: 'Check', pf_title: 'Pre-flight check',
@@ -1622,7 +1693,7 @@ const DF_LABELS = {
         sparse_infill_speed: 'Prędkość wypełnienia', slow_down_layer_time: 'Min. czas warstwy', support_top_z_distance: 'Odstęp Z podpory (góra)',
         support_interface_spacing: 'Odstęp linii interfejsu', support_interface_top_layers: 'Warstwy interfejsu (góra)', support_type: 'Rodzaj podpór',
         support_speed: 'Prędkość podpór', support_material_interface_fan_speed: 'Nawiew interfejsu podpór', filament_z_hop: 'Z-hop',
-        reduce_crossing_wall: 'Omijanie ścian przy przejazdach' },
+        reduce_crossing_wall: 'Omijanie ścian przy przejazdach', slow_down_min_speed: "Min. prędkość przy zwalnianiu", slow_down_for_layer_cooling: "Zwalnianie dla chłodzenia warstwy" },
   en: { xy_hole_compensation: 'X-Y hole compensation', xy_contour_compensation: 'X-Y contour compensation', elefant_foot_compensation: 'Elephant foot compensation',
         filament_shrink: 'Filament shrinkage (XY)', bridge_flow: 'Bridge flow ratio', slowdown_for_curled_perimeters: 'Slow down for curled perimeters',
         enable_overhang_speed: 'Slow down on overhangs', overhang_3_4_speed: 'Overhangs 50–75%', overhang_4_4_speed: 'Overhangs 75–100%', brim_type: 'Brim type',
@@ -1638,7 +1709,7 @@ const DF_LABELS = {
         sparse_infill_speed: 'Sparse infill speed', slow_down_layer_time: 'Shortest layer time', support_top_z_distance: 'Support top Z distance',
         support_interface_spacing: 'Support interface spacing', support_interface_top_layers: 'Support interface top layers', support_type: 'Support type',
         support_speed: 'Support speed', support_material_interface_fan_speed: 'Support interface fan', filament_z_hop: 'Z hop',
-        reduce_crossing_wall: 'Avoid crossing walls' },
+        reduce_crossing_wall: 'Avoid crossing walls', slow_down_min_speed: "Min print speed when slowing down", slow_down_for_layer_cooling: "Slow printing down for better layer cooling" },
 };
 function dfLabel(key) { return (DF_LABELS[L] || {})[key] || EXTRA_LABELS[L]?.[key] || DF_LABELS.en[key] || label(key); }
 const DF = { meta: null, defect: '', answers: {}, rows: [{kind: 'outer', expected: '', measured: ''}], wall: '', slot: null, info: null, causes: [], pending: [] };
@@ -1977,10 +2048,13 @@ $('btn-settings').addEventListener('click', () => {
   $('s-spoolman').value = S.settings.spoolman_url || '';
   $('s-language').value = S.settings.language || 'auto';
   $('s-online').checked = S.settings.online !== false;
+  $('s-cooling').checked = !!S.settings.check_cooling;
+  $('s-journal').checked = !!S.settings.print_journal;
   $('dlg-settings').showModal();
 });
 $('btn-settings-save').addEventListener('click', () => {
-  send({cmd: 'settings', spoolman_url: $('s-spoolman').value.trim(), language: $('s-language').value, online: $('s-online').checked});
+  send({cmd: 'settings', spoolman_url: $('s-spoolman').value.trim(), language: $('s-language').value, online: $('s-online').checked,
+        check_cooling: $('s-cooling').checked, print_journal: $('s-journal').checked});
   $('dlg-settings').close();
 });
 $('btn-habits').addEventListener('click', () => { renderHabits(false); $('dlg-habits').showModal(); });
@@ -2182,6 +2256,7 @@ function renderPreflight() {
   renderProcessPreview();
   renderPreflightOverview(r);
   renderSharedTemperatures(r?.shared_temperatures || []);
+  renderJournal(r);
   $('pf-spool-unknown').hidden = !r || !r.spool_unknown || r.spool_suggestion != null;
   $('pf-spool-box').hidden = !r || !r.spool_linked;
   const suggested = r?.spool_suggestion;
@@ -2215,6 +2290,7 @@ function renderPreflight() {
     const v = Object.assign({}, x.vars || {});
     Object.keys(v).forEach(k => { if (v[k] !== '' && isFinite(+v[k])) v[k] = fmtExact(+v[k]); });
     if (v.role) v.role = t('role_' + v.role);
+    if (x.code === 'journal_risk') Object.assign(v, jrVars(x.vars));
     const rows = (x.changes || []).length ? `<table class="chg">${x.changes.map(c => `<tr><td>${esc(dfLabel(c.key))}</td><td>${esc(dfValue(c.before))} → <b>${esc(dfValue(c.after))}</b></td></tr>`).join('')}</table>` : '';
     let btn = (x.changes || []).length ? `<button data-pf="${i}">${esc(t('pf_fix'))}</button>` : '';
     if (r.can_fit && (x.code === 'flow_over_measured' || x.code === 'flow_at_limit')) btn += `<button data-pf-process="1">${esc(t('pf_process'))}</button>`;
@@ -2241,6 +2317,46 @@ function renderPreflight() {
         <td class="${pfCell(v.p95_flow, lim, cap)}">${fmtExact(v.p95_flow)}</td><td class="${pfCell(v.p99_flow, lim, cap)}">${fmtExact(v.p99_flow)}</td></tr>`;
     }).join('');
 }
+const JR_DEFECTS = ['stringing', 'first_layer', 'layer_split', 'dimensions', 'over_extrusion', 'under_extrusion', 'overhangs',
+  'warping', 'seam', 'ghosting', 'top_holes', 'wall_gaps', 'curling', 'supports', 'layer_shift'];
+function jrValue(metric, value) {
+  return metric === 'short_layers' ? fmtExact(Math.round(+value * 1000) / 10) : fmtExact(+value);
+}
+function jrVars(v) {
+  return {defect: t('dn_' + v.defect), metric: t('jm_' + v.metric), limit: jrValue(v.metric, v.limit), value: jrValue(v.metric, v.value)};
+}
+function jrOutcome(outcome) { return outcome === 'ok' ? t('jr_outcome_ok') : t('dn_' + outcome); }
+function renderJournal(r) {
+  const box = $('pf-journal'), j = r && r.journal;
+  box.hidden = !j;
+  if (!j) { box.innerHTML = ''; return; }
+  const cls = r.cls || '–';
+  const pick = `<select data-jr-defect><option value="">${esc(t('jr_pick'))}</option>${JR_DEFECTS.map(d =>
+    `<option value="${d}"${j.logged === d ? ' selected' : ''}>${esc(t('dn_' + d))}</option>`).join('')}</select>`;
+  const limits = (j.limits || []).length
+    ? `<div style="margin-top:8px"><b>${esc(t('jr_limits', {cls}))}</b><ul>${j.limits.map(l => `<li>${esc(t('jr_limit_row', Object.assign(
+        {bad: l.bad, total: l.total}, jrVars(l))))}</li>`).join('')}</ul></div>`
+    : `<div class="note" style="margin-top:6px">${esc(t('jr_progress', {cls, count: j.count, needed: j.needed}))}</div>`;
+  const recent = (j.recent || []).length ? `<details style="margin-top:6px"><summary>${esc(t('jr_recent'))}</summary><ul>${j.recent.map(e =>
+    `<li class="jr-entry"><span>${esc(new Date(e.at * 1000).toLocaleDateString(LOCALES[L]))} · ${esc(e.file || '')}${e.label ? ' · ' + esc(e.label) : ''}: <b>${esc(jrOutcome(e.outcome))}</b></span>
+      <button class="link small" data-jr-remove="${esc(e.id)}">${esc(t('jr_remove'))}</button></li>`).join('')}</ul></details>` : '';
+  box.innerHTML = `<b>${esc(t('jr_title'))}</b>
+    <div class="go"><span>${esc(t('jr_ask'))}</span><button class="${j.logged === 'ok' ? '' : 'secondary'}" data-jr-ok="1">${esc(t('jr_ok'))}</button>${pick}</div>
+    ${j.logged ? `<div class="note">${esc(t('jr_logged', {outcome: jrOutcome(j.logged)}))}</div>` : ''}${limits}${recent}`;
+}
+function journalLog(outcome) {
+  const report = pfCurrent();
+  if (!report || !outcome) return;
+  send({cmd: 'journal_log', generation: report.generation, extruder: report.extruder, outcome});
+}
+$('pf-journal').addEventListener('click', e => {
+  if (e.target.closest('[data-jr-ok]')) journalLog('ok');
+  const rm = e.target.closest('[data-jr-remove]');
+  if (rm) send({cmd: 'journal_remove', id: rm.dataset.jrRemove});
+});
+$('pf-journal').addEventListener('change', e => {
+  if (e.target.matches('[data-jr-defect]')) journalLog(e.target.value);
+});
 $('pf-list').addEventListener('toggle', event => {
   const panel = event.target;
   if (!panel.open || panel.dataset.pfLayers == null) return;
@@ -2596,6 +2712,9 @@ function onMessage(m) {
     case 'preflight_accepted':
       toast(t('pf_accepted'));
       break;
+    case 'journal_logged':
+      toast(t('jr_saved'));
+      break;
     case 'preflight_ready':
       send({cmd: 'preflight'});
       break;
@@ -2643,7 +2762,7 @@ function onMessage(m) {
       renderHistoryDiff(m);
       break;
     case 'error': {
-      if (m.where && m.where.startsWith('preflight')) {
+      if (m.where && (m.where.startsWith('preflight') || m.where.startsWith('journal'))) {
         PF.busy = false;
         if (m.message === 'pf_preview_stale') PF.preview = null;
         if (m.message === 'pf_undo_stale') PF.previous = '';

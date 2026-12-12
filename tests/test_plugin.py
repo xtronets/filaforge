@@ -485,6 +485,44 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(self.plugin.store().get(ident, "Creality K1C", 0.4)[key],
                          float(nxt["changes"][0]["after"]))
 
+    def test_options_and_journal(self):
+        import test_gcode
+        self.send(cmd="init")
+        settings = self.last("settings", self.send(cmd="settings", check_cooling=True, print_journal=True))["settings"]
+        self.assertTrue(settings["check_cooling"] and settings["print_journal"])
+        lines = test_gcode.fan_gcode(config={
+            "filament_settings_id": '"Generic PLA @K1C-all"', "filament_type": "PLA", "nozzle_diameter": "0.4",
+            "printer_settings_id": '"Creality K1C 0.4 nozzle"', "slow_down_layer_time": "8",
+            "slow_down_min_speed": "20"})
+        path = os.path.join(self.data, "plate_1.gcode")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        self.plugin.Preflight.on_exported(path, "Cube")
+        report = self.last("preflight", self.send(cmd="preflight"))["report"]
+        self.assertIn("short_layers", [f["code"] for f in report["findings"]])
+        self.assertEqual(report["options"], {"check_cooling": True, "print_journal": True})
+        self.assertIsNone(report["journal"]["logged"])
+        self.assertEqual(report["journal"]["count"], 0)
+        posted = self.send(cmd="journal_log", generation=report["generation"], extruder=report["extruder"],
+                           outcome="curling")
+        self.last("journal_logged", posted)
+        report = self.last("preflight", posted)["report"]
+        self.assertEqual(report["journal"]["logged"], "curling")
+        entry = self.plugin.print_journal().entries()[0]
+        self.assertEqual((entry["file"], entry["cls"], entry["outcome"]), ("Cube", "PLA", "curling"))
+        self.assertIn("short_layers", entry["findings"])
+        self.assertEqual(entry["metrics"]["short_layers"], 1.0)
+        self.send(cmd="journal_remove", id=entry["id"])
+        self.assertEqual(self.plugin.print_journal().entries(), [])
+        # switched off: no cooling findings, no journal
+        self.send(cmd="settings", check_cooling=False, print_journal=False)
+        report = self.last("preflight", self.send(cmd="preflight"))["report"]
+        self.assertNotIn("short_layers", [f["code"] for f in report["findings"]])
+        self.assertNotIn("journal", report)
+        error = self.last("error", self.send(cmd="journal_log", generation=report["generation"],
+                                              extruder=report["extruder"], outcome="ok"))
+        self.assertEqual(error["message"], "journal_off")
+
     def test_preflight(self):
         import types
         import test_gcode

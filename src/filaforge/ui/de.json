@@ -522,7 +522,37 @@
     "rv_from": "im Preset {name}",
     "rv_temp_range": "Düsentemperatur {temp} °C liegt außerhalb des Preset-Bereichs {low}–{high} °C.",
     "wall_label": "Dicke einer einzelnen Wand (mm, optional)",
-    "wall_note": "Drucke einen Würfel im Vasenmodus (Spirale) und miss die Wand an mehreren Stellen mit dem Messschieber. Daraus wird das Flussverhältnis genau berechnet."
+    "wall_note": "Drucke einen Würfel im Vasenmodus (Spirale) und miss die Wand an mehreren Stellen mit dem Messschieber. Daraus wird das Flussverhältnis genau berechnet.",
+    "opt_title": "Zusatzfunktionen",
+    "opt_cooling": "Kühlungsprüfung",
+    "opt_cooling_note": "Die Prüfung vor dem Druck sucht auch nach zu kurzen Schichten, dem Lüfter an Überhängen und Brücken und zu viel Lüfter bei ABS, ASA, PC und PA.",
+    "opt_journal": "Druckjournal",
+    "opt_journal_note": "Nach dem Druck hältst du in der Prüfung fest, wie er geworden ist. Aus deinen Drucken lernt FilaForge, ab welchen Werten auf einem Drucker und Material Fehler auftreten, und warnt davor.",
+    "pf_short_layers": "Zu kurze Schichten",
+    "pfw_short_layers": "{n} Schichten werden in weniger als {min_time} s gedruckt (die kürzeste {shortest} s, Z {z} mm). OrcaSlicer konnte sie nicht weiter verlangsamen, sie kühlen nicht rechtzeitig ab und können sich verformen. Hilfreich ist eine niedrigere Mindestgeschwindigkeit oder mehrere Teile auf der Platte.",
+    "pf_bridge_fan_low": "Zu wenig Lüfter an Überhängen",
+    "pfw_bridge_fan_low": "Überhänge und Brücken ({seconds} s Druck) laufen im Mittel mit {fan}% Lüfter, {cls} braucht mindestens {need}%. Sie können absacken und sich aufrollen.",
+    "pf_fan_warping": "Zu viel Lüfter",
+    "pfw_fan_warping": "{cls} wird im Mittel mit {fan}% Lüfter gedruckt. Über {cap}% haften die Schichten schlecht und reißen.",
+    "pf_journal_risk": "Deine Drucke warnen",
+    "pfw_journal_risk": "„{defect}“ trat auf diesem Drucker bei {metric} ab {limit} auf: in {bad} von {total} solchen Drucken. Dieser Druck hat {value}.",
+    "jm_peak_flow": "einem p99-Fluss (mm³/s)",
+    "jm_retractions": "einer mittleren Zahl von Einzügen pro Schicht",
+    "jm_short_layers": "einem Anteil zu kurzer Schichten (%)",
+    "jr_title": "Druckjournal",
+    "jr_ask": "Wie ist dieser Druck geworden?",
+    "jr_ok": "Gut",
+    "jr_pick": "Mit einem Problem…",
+    "jr_logged": "Im Journal gespeichert: {outcome}.",
+    "jr_outcome_ok": "gut",
+    "jr_progress": "{cls}-Drucke auf diesem Drucker im Journal: {count}. Grenzwerte erscheinen ab {needed} Einträgen, davon mindestens zwei mit derselben Fehlerart.",
+    "jr_limits": "Deine Grenzwerte für {cls} auf diesem Drucker",
+    "jr_limit_row": "{defect}: ab {limit} bei {metric} ({bad} von {total} Drucken)",
+    "jr_recent": "Letzte Einträge",
+    "jr_remove": "Eintrag löschen",
+    "jr_saved": "Im Druckjournal gespeichert.",
+    "journal_off": "Das Druckjournal ist in den Einstellungen ausgeschaltet.",
+    "journal_bad_outcome": "Unbekanntes Druckergebnis."
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",
@@ -614,6 +644,8 @@
     "bridge_speed": "Brücken",
     "internal_bridge_speed": "Interne Brücken",
     "enable_overhang_bridge_fan": "Bauteilkühlung",
-    "seam_slope_type": "Naht und Materialpickel"
+    "seam_slope_type": "Naht und Materialpickel",
+    "slow_down_min_speed": "Min. Geschwindigkeit beim Verlangsamen",
+    "slow_down_for_layer_cooling": "Verlangsamen für Schichtkühlung"
   }
 }

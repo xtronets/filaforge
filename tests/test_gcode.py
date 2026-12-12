@@ -226,3 +226,83 @@ class PreflightTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def fan_gcode(fan_s=255, role="Outer wall", speed=200.0, layers=6, config=None):
+    """fake_gcode with the part fan at fan_s (0..255) from the second layer and the wall printed as role."""
+    lines = fake_gcode(layers=layers, speed=speed, config=config)
+    out, seen = [], 0
+    for line in lines:
+        if line == ";TYPE:Outer wall":
+            line = ";TYPE:" + role
+        out.append(line)
+        if line == ";LAYER_CHANGE":
+            seen += 1
+            if seen == 2:
+                out.append("M106 S%d" % fan_s)
+    return out
+
+
+class CoolingTests(unittest.TestCase):
+    def test_fan_per_feature(self):
+        r = gcode.parse(fan_gcode(fan_s=128))
+        seconds, mean = r.layers[0].fan(0)
+        self.assertGreater(seconds, 0)
+        self.assertEqual(mean, 0.0)                     # no M106 yet
+        seconds, mean = r.layers[2].fan(0, ("outer_wall",))
+        self.assertAlmostEqual(mean, 128 / 255 * 100, places=3)
+        r = gcode.parse(fan_gcode() + ["M107"])
+        self.assertAlmostEqual(r.layers[3].fan(0)[1], 100.0)
+        # an aux fan (P2) is not the part fan
+        r = gcode.parse([line.replace("M106 S255", "M106 P2 S255") for line in fan_gcode()])
+        self.assertEqual(r.layers[3].fan(0)[1], 0.0)
+
+    def test_short_layers_only_when_switched_on(self):
+        r = gcode.parse(fan_gcode(config={"slow_down_layer_time": "8", "slow_down_min_speed": "20",
+                                          "slow_down_for_layer_cooling": "1"}))
+        self.assertNotIn("short_layers", [f["code"] for f in preflight.check(r, {"cls": "PLA"})["findings"]])
+        found = {f["code"]: f for f in preflight.check(r, {"cls": "PLA", "cooling": True})["findings"]}
+        short = found["short_layers"]
+        self.assertEqual(short["vars"]["n"], "5")              # the first layer is not counted
+        self.assertEqual(short["changes"], [{"target": "filament", "key": "slow_down_min_speed",
+                                             "before": "20", "after": "10"}])
+        self.assertEqual(short["layer_ranges"][0]["first"], 2)
+        off = gcode.parse(fan_gcode(config={"slow_down_layer_time": "8", "slow_down_for_layer_cooling": "0"}))
+        short = {f["code"]: f for f in preflight.check(off, {"cls": "PLA", "cooling": True})["findings"]}["short_layers"]
+        self.assertEqual(short["changes"][0]["key"], "slow_down_for_layer_cooling")
+        # layers long enough: nothing
+        slow = gcode.parse(fan_gcode(speed=5.0, config={"slow_down_layer_time": "8"}))
+        self.assertNotIn("short_layers", [f["code"] for f in preflight.check(slow, {"cls": "PLA", "cooling": True})["findings"]])
+
+    def test_bridge_fan(self):
+        cfg = {"overhang_fan_speed": "30", "enable_overhang_bridge_fan": "1", "close_fan_the_first_x_layers": "1"}
+        r = gcode.parse(fan_gcode(fan_s=77, role="Bridge", speed=5.0, config=cfg))
+        found = {f["code"]: f for f in preflight.check(r, {"cls": "PLA", "cooling": True})["findings"]}
+        self.assertEqual(found["bridge_fan_low"]["vars"]["fan"], "30")
+        self.assertEqual(found["bridge_fan_low"]["changes"], [{"target": "filament", "key": "overhang_fan_speed",
+                                                               "before": "30", "after": "100"}])
+        # PETG needs less; ABS is not checked for too little
+        self.assertIn("bridge_fan_low", [f["code"] for f in preflight.check(r, {"cls": "PETG", "cooling": True})["findings"]])
+        self.assertNotIn("bridge_fan_low", [f["code"] for f in preflight.check(r, {"cls": "ABS", "cooling": True})["findings"]])
+        full = gcode.parse(fan_gcode(fan_s=255, role="Bridge", speed=5.0, config=cfg))
+        self.assertNotIn("bridge_fan_low", [f["code"] for f in preflight.check(full, {"cls": "PLA", "cooling": True})["findings"]])
+
+    def test_fan_on_warping_material(self):
+        r = gcode.parse(fan_gcode(fan_s=255, config={"fan_max_speed": "80", "fan_min_speed": "40"}))
+        found = {f["code"]: f for f in preflight.check(r, {"cls": "ABS", "cooling": True})["findings"]}
+        self.assertEqual(found["fan_warping"]["changes"], [{"target": "filament", "key": "fan_max_speed",
+                                                            "before": "80", "after": "50"}])
+        self.assertNotIn("fan_warping", [f["code"] for f in preflight.check(r, {"cls": "PLA", "cooling": True})["findings"]])
+
+    def test_metrics_and_journal_risk(self):
+        r = gcode.parse(fake_gcode(retract_per_layer=3, config={"slow_down_layer_time": "8"}))
+        m = preflight.metrics(r, 0)
+        self.assertEqual(m["retractions"], 3.0)
+        self.assertEqual(m["short_layers"], 1.0)
+        self.assertGreater(m["peak_flow"], 0)
+        limits = [{"metric": "retractions", "defect": "stringing", "limit": 2.5, "bad": 3, "total": 4}]
+        found = {f["code"]: f for f in preflight.check(r, {"cls": "PETG", "journal_limits": limits})["findings"]}
+        self.assertEqual(found["journal_risk"]["vars"]["defect"], "stringing")
+        self.assertEqual(found["journal_risk"]["vars"]["value"], "3")
+        limits[0]["limit"] = 4
+        self.assertNotIn("journal_risk", [f["code"] for f in preflight.check(r, {"cls": "PETG", "journal_limits": limits})["findings"]])

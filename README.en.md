@@ -219,6 +219,22 @@ Fixes only work on a current report with a matching filament, printer and proces
 and processes; yours stay untouched. Slice the plate again after a fix. **Check again** repeats the read of the
 last G-code, e.g. after you approve the folder permission.
 
+### Optional features (switched on in the settings)
+
+Both are off by default. Switch them on in **Settings**, under **Optional features**.
+
+- **Cooling check.** The check also reads the part fan from the G-code (M106):
+  - **Layers too short**: at least three layers shorter than 75% of the shortest layer time that OrcaSlicer couldn't slow
+    down any further. **Fix** lowers the minimum speed when slowing down, or turns slowing down for cooling on.
+  - **Too little fan on overhangs**: overhangs and bridges below 80% fan (PLA) or 40% (PETG, TPU). **Fix** sets the
+    overhang and bridge fan.
+  - **Too much fan**: ABS, ASA, PC and PA printed at over 50% fan on average. **Fix** caps the fan at 50%.
+- **Print journal.** Below the findings you log how a print came out: **Good** or a defect from the list. The entry
+  keeps numbers from the G-code: p99 flow, mean retractions per layer and the share of layers too short. Once a printer
+  and material have at least 5 entries, at least two with the same defect, FilaForge looks for the value from which
+  that defect showed up, and warns (**Your prints warn**) when a new print reaches it. The journal is in
+  `<OrcaSlicer data>/filaforge/journal.json`; remove an entry under **Latest entries**.
+
 ## Print defects
 
 The **Defects** button in the header helps fix what went wrong in a print. Pick the defect from the list:

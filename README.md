@@ -225,6 +225,22 @@ Poprawki działają tylko na aktualnym raporcie i przy zgodnym filamencie, druka
 w presetach i procesach FF, a Twoje zostają nietknięte. Po poprawce potnij płytę ponownie. **Sprawdź ponownie**
 ponawia odczyt ostatniego G-code, np. po zatwierdzeniu zgody na folder.
 
+### Funkcje dodatkowe (włączane w ustawieniach)
+
+Obie są domyślnie wyłączone. Włączasz je w **Ustawieniach**, w sekcji **Funkcje dodatkowe**.
+
+- **Kontrola chłodzenia.** Kontrola sprawdza też nawiew z G-code (M106):
+  - **Za krótkie warstwy**: co najmniej trzy warstwy krótsze niż 75% minimalnego czasu warstwy, których Orka nie mogła
+    już bardziej zwolnić. **Popraw** obniża minimalną prędkość przy zwalnianiu albo włącza zwalnianie dla chłodzenia.
+  - **Za słaby nawiew na nawisach**: nawisy i mosty z nawiewem poniżej 80% (PLA) lub 40% (PETG, TPU). **Popraw** ustawia
+    nawiew na nawisach i mostach.
+  - **Za mocny nawiew**: ABS, ASA, PC i PA drukowane średnio przy ponad 50% nawiewu. **Popraw** ogranicza nawiew do 50%.
+- **Dziennik wydruków.** Pod uwagami Kontroli zapisujesz, jak wyszedł wydruk: **Udany** albo defekt z listy. Wpis
+  zawiera liczby z G-code: przepływ p99, średnią liczbę retrakcji na warstwę i udział za krótkich warstw. Gdy dla
+  drukarki i materiału jest co najmniej 5 wpisów, w tym co najmniej dwa z tym samym defektem, FilaForge szuka wartości,
+  od której ten defekt się pojawiał. Ostrzega wtedy (**Twoje wydruki ostrzegają**), gdy nowy wydruk ją osiąga.
+  Dziennik jest w `<dane Orki>/filaforge/journal.json`; wpis usuniesz w **Ostatnich wpisach**.
+
 ## Defekty wydruku
 
 Przycisk **Defekty** w nagłówku pomaga naprawić to, co wyszło źle na wydruku. Wybierz defekt z listy:

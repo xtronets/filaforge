@@ -5,7 +5,8 @@ slows short layers down, and a wide line pushes more plastic than a narrow one a
 measures the result instead, from the file itself:
 
 - every extruding move: its tool, feature (;TYPE:), length, time at its feed rate, volume and flow (mm³/s);
-- every layer: its height, its time at the feed rates (without acceleration: a lower bound), its retractions;
+- every layer: its height, its time at the feed rates (without acceleration: a lower bound), its retractions,
+  and the part fan (M106/M107) each feature printed with;
 - the header and the config block OrcaSlicer appends: filament used, estimated time, the settings it sliced with.
 
 Only the standard library and one pass over the file: given the filament diameter, a 100 MB file needs no more
@@ -94,7 +95,7 @@ class RoleStats:
 
 class Layer:
     __slots__ = ("index", "z", "height", "time_feed", "retractions", "volume", "roles", "tool_retractions",
-                 "tool_volume", "tool_peak_flow")
+                 "tool_volume", "tool_peak_flow", "tool_fan")
 
     def __init__(self, index, z=None, height=None):
         self.index = index
@@ -107,6 +108,16 @@ class Layer:
         self.tool_retractions = {}
         self.tool_volume = {}
         self.tool_peak_flow = {}    # same flow bins and feature scope as the report
+        self.tool_fan = {}          # (tool, role) -> [seconds, seconds × part fan %]
+
+    def fan(self, tool, roles=None):
+        """(seconds, mean part fan %) of tool's extruding moves on this layer, of roles or of all of them."""
+        seconds = weighted = 0.0
+        for (t, role), (sec, fan) in self.tool_fan.items():
+            if t == tool and (roles is None or role in roles):
+                seconds += sec
+                weighted += fan
+        return seconds, (weighted / seconds if seconds else 0.0)
 
     def as_dict(self):
         return {"index": self.index, "z": self.z, "height": self.height, "time_feed": round(self.time_feed, 2),
@@ -261,6 +272,7 @@ def _parse(lines, filament_diameter, klipper):
     started = False             # the first ;LAYER_CHANGE: moves before it (start G-code) are not a layer
     pending_z = None
     retracted = set()
+    fan = 0.0                   # part cooling fan, % (M106 S0..255)
     moves = []                  # extruding moves kept until the filament diameter is known (from the config block)
     area = None
     if filament_diameter:
@@ -353,9 +365,9 @@ def _parse(lines, filament_diameter, klipper):
                 if started:
                     layer.time_feed += seconds
                     if area is None:
-                        moves.append((layer, tool, role, length, seconds, de))
+                        moves.append((layer, tool, role, length, seconds, de, fan))
                     else:
-                        _record(out, layer, tool, role, length, seconds, de * area)
+                        _record(out, layer, tool, role, length, seconds, de * area, fan)
             elif length > 0:
                 if de < 0 and tool not in retracted:       # a wipe: retracting while moving
                     out.retractions += 1
@@ -373,6 +385,11 @@ def _parse(lines, filament_diameter, klipper):
             if "E" in words:
                 e = words["E"]
             x, y, z = words.get("X", x), words.get("Y", y), words.get("Z", z)
+        elif head in ("M106", "M107"):
+            words = {k.upper(): float(v) for k, v in _WORD.findall(code[4:])}
+            # the part fan: no P, or P0/P1 (Bambu-style printers number the part fan 1, the aux fan 2)
+            if words.get("P", 0) in (0, 1):
+                fan = 0.0 if head == "M107" else max(0.0, min(100.0, words.get("S", 255.0) / 255.0 * 100.0))
         elif head == "M82":
             relative_e = False
         elif head == "M83":
@@ -402,14 +419,14 @@ def _parse(lines, filament_diameter, klipper):
         for tool in out.tools | {0}:
             diameter = out.number("filament_diameter", tool) or 1.75
             areas[tool] = math.pi * (diameter / 2) ** 2
-        for lay, tool, role, length, seconds, filament in moves:
-            _record(out, lay, tool, role, length, seconds, filament * areas[tool])
+        for lay, tool, role, length, seconds, filament, fan_pct in moves:
+            _record(out, lay, tool, role, length, seconds, filament * areas[tool], fan_pct)
     if not started:
         out.layers = []
     return out
 
 
-def _record(out, layer, tool, role, length, seconds, volume):
+def _record(out, layer, tool, role, length, seconds, volume, fan=0.0):
     tool_roles = out.tool_roles.setdefault(tool, {})
     for roles in (tool_roles, out.roles):
         stats = roles.get(role)
@@ -421,6 +438,11 @@ def _record(out, layer, tool, role, length, seconds, volume):
     layer.volume += volume
     layer.tool_volume[tool] = layer.tool_volume.get(tool, 0.0) + volume
     layer.roles[role] = layer.roles.get(role, 0.0) + seconds
+    cell = layer.tool_fan.get((tool, role))
+    if cell is None:
+        cell = layer.tool_fan[(tool, role)] = [0.0, 0.0]
+    cell[0] += seconds
+    cell[1] += seconds * fan
 
 
 def _config(lines):

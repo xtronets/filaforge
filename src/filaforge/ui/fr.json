@@ -522,7 +522,37 @@
     "rv_from": "dans le préréglage {name}",
     "rv_temp_range": "La température de buse {temp} °C est hors de la plage du préréglage {low}–{high} °C.",
     "wall_label": "Épaisseur d’une paroi simple (mm, facultatif)",
-    "wall_note": "Imprimez un cube en mode vase (spirale) et mesurez la paroi au pied à coulisse à plusieurs endroits. Le ratio de débit en est calculé exactement."
+    "wall_note": "Imprimez un cube en mode vase (spirale) et mesurez la paroi au pied à coulisse à plusieurs endroits. Le ratio de débit en est calculé exactement.",
+    "opt_title": "Fonctions facultatives",
+    "opt_cooling": "Contrôle du refroidissement",
+    "opt_cooling_note": "Le contrôle avant impression cherche aussi les couches trop courtes, le ventilateur sur les surplombs et les ponts, et trop de ventilation pour l’ABS, l’ASA, le PC et le PA.",
+    "opt_journal": "Journal d’impression",
+    "opt_journal_note": "Après une impression, vous notez dans le contrôle comment elle a réussi. À partir de vos impressions, FilaForge apprend à partir de quelles valeurs des défauts apparaissent sur une imprimante et un matériau, et vous en avertit.",
+    "pf_short_layers": "Couches trop courtes",
+    "pfw_short_layers": "{n} couches s’impriment en moins de {min_time} s (la plus courte {shortest} s, Z {z} mm). OrcaSlicer ne pouvait plus les ralentir, elles n’auront pas le temps de refroidir et peuvent se déformer. Une vitesse minimale plus basse aide, ou plusieurs pièces sur le plateau.",
+    "pf_bridge_fan_low": "Ventilation trop faible sur les surplombs",
+    "pfw_bridge_fan_low": "Les surplombs et les ponts ({seconds} s d’impression) passent en moyenne à {fan}% de ventilation, et le {cls} demande au moins {need}%. Ils peuvent s’affaisser et se recourber.",
+    "pf_fan_warping": "Ventilation trop forte",
+    "pfw_fan_warping": "Le {cls} s’imprime en moyenne à {fan}% de ventilation. Au-delà de {cap}%, les couches adhèrent mal et se fissurent.",
+    "pf_journal_risk": "Vos impressions avertissent",
+    "pfw_journal_risk": "« {defect} » est apparu sur cette imprimante avec {metric} à partir de {limit} : dans {bad} impressions sur {total}. Cette impression a {value}.",
+    "jm_peak_flow": "un débit p99 (mm³/s)",
+    "jm_retractions": "un nombre moyen de rétractions par couche",
+    "jm_short_layers": "une part de couches trop courtes (%)",
+    "jr_title": "Journal d’impression",
+    "jr_ask": "Comment cette impression a-t-elle réussi ?",
+    "jr_ok": "Réussie",
+    "jr_pick": "Avec un problème…",
+    "jr_logged": "Noté dans le journal : {outcome}.",
+    "jr_outcome_ok": "réussie",
+    "jr_progress": "Impressions {cls} sur cette imprimante dans le journal : {count}. Les seuils apparaissent à partir de {needed} entrées, dont au moins deux avec le même type de défaut.",
+    "jr_limits": "Vos seuils pour le {cls} sur cette imprimante",
+    "jr_limit_row": "{defect} : à partir de {limit} avec {metric} ({bad} impressions sur {total})",
+    "jr_recent": "Dernières entrées",
+    "jr_remove": "Supprimer l’entrée",
+    "jr_saved": "Noté dans le journal d’impression.",
+    "journal_off": "Le journal d’impression est désactivé dans les réglages.",
+    "journal_bad_outcome": "Résultat d’impression inconnu."
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",
@@ -614,6 +644,8 @@
     "bridge_speed": "Ponts",
     "internal_bridge_speed": "Ponts internes",
     "enable_overhang_bridge_fan": "Refroidissement de la pièce",
-    "seam_slope_type": "Couture et bosses"
+    "seam_slope_type": "Couture et bosses",
+    "slow_down_min_speed": "Vitesse min. lors du ralentissement",
+    "slow_down_for_layer_cooling": "Ralentir pour refroidir la couche"
   }
 }

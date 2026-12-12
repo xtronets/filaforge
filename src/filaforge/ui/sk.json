@@ -522,7 +522,37 @@
     "rv_from": "v presete {name}",
     "rv_temp_range": "Teplota trysky {temp} °C je mimo rozsahu presetu {low}–{high} °C.",
     "wall_label": "Hrúbka jednej steny (mm, nepovinné)",
-    "wall_note": "Vytlačte kocku v režime vázy (špirála) a zmerajte stenu posuvným meradlom na niekoľkých miestach. Z toho sa presne vypočíta pomer prietoku."
+    "wall_note": "Vytlačte kocku v režime vázy (špirála) a zmerajte stenu posuvným meradlom na niekoľkých miestach. Z toho sa presne vypočíta pomer prietoku.",
+    "opt_title": "Doplnkové funkcie",
+    "opt_cooling": "Kontrola chladenia",
+    "opt_cooling_note": "Kontrola pred tlačou hľadá aj príliš krátke vrstvy, ventilátor na previsoch a mostoch a príliš silný ventilátor pri ABS, ASA, PC a PA.",
+    "opt_journal": "Denník tlačí",
+    "opt_journal_note": "Po tlači v Kontrole zaznamenáte, ako dopadla. Z vašich tlačí sa FilaForge učí, od akých hodnôt sa na danej tlačiarni a materiáli objavujú chyby, a varuje pred nimi.",
+    "pf_short_layers": "Príliš krátke vrstvy",
+    "pfw_short_layers": "{n} vrstiev sa tlačí kratšie než {min_time} s (najkratšia {shortest} s, Z {z} mm). OrcaSlicer ich už nemohol viac spomaliť, takže nestihnú vychladnúť a môžu sa deformovať. Pomôže nižšia minimálna rýchlosť alebo viac kusov na podložke.",
+    "pf_bridge_fan_low": "Slabý ventilátor na previsoch",
+    "pfw_bridge_fan_low": "Previsy a mosty ({seconds} s tlače) idú priemerne pri {fan}% ventilátora, {cls} potrebuje aspoň {need}%. Môžu sa prepadávať a krútiť.",
+    "pf_fan_warping": "Príliš silný ventilátor",
+    "pfw_fan_warping": "{cls} sa tlačí priemerne pri {fan}% ventilátora. Nad {cap}% sa vrstvy zle spájajú a praskajú.",
+    "pf_journal_risk": "Vaše tlače varujú",
+    "pfw_journal_risk": "Chyba „{defect}“ sa na tejto tlačiarni objavovala pri {metric} od {limit}: pri {bad} z {total} takých tlačí. Táto tlač má {value}.",
+    "jm_peak_flow": "prietoku p99 (mm³/s)",
+    "jm_retractions": "priemernom počte retrakcií na vrstvu",
+    "jm_short_layers": "podiele príliš krátkych vrstiev (%)",
+    "jr_title": "Denník tlačí",
+    "jr_ask": "Ako dopadla táto tlač?",
+    "jr_ok": "Podarená",
+    "jr_pick": "S problémom…",
+    "jr_logged": "Uložené v denníku: {outcome}.",
+    "jr_outcome_ok": "podarená",
+    "jr_progress": "Tlače {cls} na tejto tlačiarni v denníku: {count}. Limity sa objavia od {needed} záznamov, z toho aspoň dvoch s rovnakým druhom chyby.",
+    "jr_limits": "Vaše limity pre {cls} na tejto tlačiarni",
+    "jr_limit_row": "{defect}: od {limit} pri {metric} ({bad} z {total} tlačí)",
+    "jr_recent": "Posledné záznamy",
+    "jr_remove": "Zmazať záznam",
+    "jr_saved": "Uložené v denníku tlačí.",
+    "journal_off": "Denník tlačí je v nastaveniach vypnutý.",
+    "journal_bad_outcome": "Neznámy výsledok tlače."
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",
@@ -614,6 +644,8 @@
     "bridge_speed": "Mosty",
     "internal_bridge_speed": "Vnútorné mosty",
     "enable_overhang_bridge_fan": "Chladenie výtlačku",
-    "seam_slope_type": "Šev a výstupky"
+    "seam_slope_type": "Šev a výstupky",
+    "slow_down_min_speed": "Min. rýchlosť pri spomalení",
+    "slow_down_for_layer_cooling": "Spomalenie pre chladenie vrstvy"
   }
 }

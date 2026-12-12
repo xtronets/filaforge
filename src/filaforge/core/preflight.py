@@ -25,6 +25,15 @@ NEAR_LIMIT = 0.9              # flow within 10% of the preset's max: the hotend 
 RETRACTIONS_PER_LAYER = {"PETG": 40, "TPU": 25, "PA": 40}
 BRIM_AREA_MM2 = 2500.0        # a first layer larger than 5 × 5 cm of a warping material
 SHARED_TEMP_DELTA = 10
+# cooling (optional check): a layer printed in less than this share of the filament's shortest layer time had no
+# time to cool, so OrcaSlicer could not slow it down enough; three such layers make a finding
+SHORT_LAYER = 0.75
+SHORT_LAYERS_MIN = 3
+# overhangs and bridges: the least mean part fan that holds them, and what Fix sets (materials that warp stay out)
+BRIDGE_FAN = {"PLA": (80, 100), "PETG": (40, 70), "TPU": (40, 70)}
+BRIDGE_SECONDS = 20.0         # less time on overhangs and bridges than this is not worth a finding
+BRIDGE_ROLES = ("overhang", "bridge")
+WARPING_FAN = 50              # more mean fan than this on ABS, ASA, PC, PA cracks the layers apart (cooling.WARPING_CAP)
 BED_TEMP_KEYS = {
     "high temp plate": "hot_plate_temp", "smooth high temp plate": "hot_plate_temp",
     "smooth pei plate": "hot_plate_temp", "hot_plate": "hot_plate_temp",
@@ -141,10 +150,99 @@ def shared_temperatures(result, contexts):
     return checks
 
 
+def _printing_layers(result, extruder):
+    return [lay for lay in result.layers if lay.tool_volume.get(extruder, 0) > 0]
+
+
+def _fan_over(layers, extruder, roles=None):
+    seconds = weighted = 0.0
+    for lay in layers:
+        sec, mean = lay.fan(extruder, roles)
+        seconds += sec
+        weighted += sec * mean
+    return seconds, (weighted / seconds if seconds else 0.0)
+
+
+def _on(value):
+    return str(value).strip().lower() in ("1", "true")
+
+
+def cooling(result, extruder, cls):
+    """Findings of the optional cooling check: layers too short to cool, overhangs and bridges with too little fan,
+    a warping material with too much."""
+    out = []
+    layers = _printing_layers(result, extruder)[1:]          # the first layer cools by other rules
+    if not layers:
+        return out
+    min_time = result.number("slow_down_layer_time", extruder)
+    if min_time and min_time > 0:
+        short = [lay for lay in layers if lay.time_feed < min_time * SHORT_LAYER]
+        if len(short) >= SHORT_LAYERS_MIN:
+            shortest = min(short, key=lambda lay: lay.time_feed)
+            changes = []
+            if not _on(result.setting("slow_down_for_layer_cooling", extruder) or "1"):
+                changes.append({"target": "filament", "key": "slow_down_for_layer_cooling", "before": "0",
+                                "after": "1"})
+            else:
+                floor = result.number("slow_down_min_speed", extruder)
+                if floor and floor > 5:
+                    changes.append({"target": "filament", "key": "slow_down_min_speed", "before": _f(floor),
+                                    "after": _f(max(3, round(floor / 2)))})
+            out.append(_finding("short_layers", "warn" if len(short) >= 2 * SHORT_LAYERS_MIN else "info",
+                                {"n": str(len(short)), "min_time": _f(min_time), "shortest": _f(shortest.time_feed),
+                                 "z": _f(shortest.z or 0, 2)}, changes, layers=short))
+    skip = int(result.number("close_fan_the_first_x_layers", extruder) or 1)
+    cooled = [lay for lay in layers if lay.index >= skip]
+    need = BRIDGE_FAN.get(cls)
+    if need and cooled:
+        seconds, mean = _fan_over(cooled, extruder, BRIDGE_ROLES)
+        if seconds >= BRIDGE_SECONDS and mean < need[0]:
+            changes = []
+            if not _on(result.setting("enable_overhang_bridge_fan", extruder) or "1"):
+                changes.append({"target": "filament", "key": "enable_overhang_bridge_fan", "before": "0",
+                                "after": "1"})
+            preset = result.number("overhang_fan_speed", extruder)
+            if preset is None or preset < need[1]:
+                changes.append({"target": "filament", "key": "overhang_fan_speed",
+                                "before": _f(preset) if preset is not None else "", "after": str(need[1])})
+            weak = [lay for lay in cooled if lay.fan(extruder, BRIDGE_ROLES)[0] > 0
+                    and lay.fan(extruder, BRIDGE_ROLES)[1] < need[0]]
+            out.append(_finding("bridge_fan_low", "warn", {"fan": _f(mean, 0), "need": str(need[0]),
+                                                           "seconds": _f(seconds, 0), "cls": cls}, changes,
+                                layers=weak))
+    if cls in WARPING and cooled:
+        seconds, mean = _fan_over(cooled, extruder)
+        if seconds and mean > WARPING_FAN:
+            changes = []
+            for key in ("fan_max_speed", "fan_min_speed"):
+                value = result.number(key, extruder)
+                if value is not None and value > WARPING_FAN:
+                    changes.append({"target": "filament", "key": key, "before": _f(value), "after": str(WARPING_FAN)})
+            out.append(_finding("fan_warping", "warn", {"fan": _f(mean, 0), "cap": str(WARPING_FAN), "cls": cls},
+                                changes))
+    return out
+
+
+def metrics(result, extruder):
+    """The numbers the print journal keeps for each logged print and learns your limits from (higher = riskier):
+    the p99 flow, the mean retractions per printing layer, the share of layers too short to cool."""
+    roles = [stats for role, stats in result.tool_roles.get(extruder, {}).items() if role in FLOW_ROLES and stats.time]
+    layers = _printing_layers(result, extruder)
+    out = {"peak_flow": round(max((s.percentile(0.99) for s in roles), default=0.0), 2)}
+    if layers:
+        out["retractions"] = round(sum(lay.tool_retractions.get(extruder, 0) for lay in layers) / len(layers), 2)
+        min_time = result.number("slow_down_layer_time", extruder)
+        if min_time and min_time > 0 and len(layers) > 1:
+            short = sum(1 for lay in layers[1:] if lay.time_feed < min_time * SHORT_LAYER)
+            out["short_layers"] = round(short / (len(layers) - 1), 3)
+    return out
+
+
 def check(result, ctx):
     """Findings for a gcode.Result. ctx: {cls, measured ({canonical key: number}: the user's measurements for this
     filament, printer and nozzle), extruder (the one the checked filament prints from, 0 by default),
-    spool_left_g or None, spool_label}. Flow statistics use only that extruder's moves. Peaks are the 99th
+    spool_left_g or None, spool_label, cooling (bool: the optional cooling check), journal_limits (limits the
+    print journal learned for this printer and material: [{metric, defect, limit, bad, total}])}. Flow statistics use only that extruder's moves. Peaks are the 99th
     percentile so a single short segment's rounding is no peak."""
     out = []
     cls = ctx.get("cls") or ""
@@ -242,6 +340,20 @@ def check(result, ctx):
             out.append(_finding("warp_brim", "warn", {"area": _f(area / 100), "cls": cls},
                                 [{"target": "process", "key": "brim_type", "before": brim or "no_brim",
                                   "after": "outer_only"}]))
+
+    # 6. optional: cooling
+    if ctx.get("cooling"):
+        out.extend(cooling(result, extruder, cls))
+
+    # 7. optional: what your own logged prints say about this one
+    if ctx.get("journal_limits"):
+        values = metrics(result, extruder)
+        for limit in ctx["journal_limits"]:
+            value = values.get(limit["metric"])
+            if value is not None and value >= limit["limit"]:
+                out.append(_finding("journal_risk", "warn", {
+                    "metric": limit["metric"], "defect": limit["defect"], "value": _f(value, 3),
+                    "limit": _f(limit["limit"], 3), "bad": str(limit["bad"]), "total": str(limit["total"])}))
 
     order = {"stop": 0, "warn": 1, "info": 2}
     out.sort(key=lambda f: order[f["level"]])

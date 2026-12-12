@@ -864,3 +864,41 @@ class ColourKeyTests(unittest.TestCase):
         self.assertNotIn("filament_colour", preset)
         self.assertEqual(preset["default_filament_colour"], ["#FFFFFF"])
         self.assertEqual(set(writer.essentials(preset)) - set(writer.ESSENTIAL), set())
+
+
+class JournalTests(unittest.TestCase):
+    def entry(self, flow, outcome, model="K1C", cls="PLA"):
+        return {"key": "%s-%s" % (flow, outcome), "model": model, "cls": cls, "metrics": {"peak_flow": flow},
+                "outcome": outcome}
+
+    def test_learns_a_limit_only_with_evidence(self):
+        from filaforge.core import journal
+        rows = [self.entry(f, "ok") for f in (10, 11, 12, 13)] + [self.entry(18, "under_extrusion")]
+        self.assertEqual(journal.learn(rows, "K1C", "PLA"), [])            # one bad print is no evidence
+        rows.append(self.entry(19, "wall_gaps"))
+        rows.append(self.entry(17, "ok"))
+        learned = journal.learn(rows, "K1C", "PLA")
+        self.assertEqual(len(learned), 1)
+        limit = learned[0]
+        self.assertEqual((limit["metric"], limit["limit"], limit["bad"], limit["total"]), ("peak_flow", 18, 2, 2))
+        self.assertIn(limit["defect"], ("under_extrusion", "wall_gaps"))
+        # another printer or material learns nothing from these
+        self.assertEqual(journal.learn(rows, "U1", "PLA"), [])
+        self.assertEqual(journal.learn(rows, "K1C", "PETG"), [])
+        # bad prints at low flow too: flow doesn't tell them apart
+        mixed = rows + [self.entry(9, "under_extrusion"), self.entry(10.5, "under_extrusion"), self.entry(11.5, "wall_gaps")]
+        self.assertEqual(journal.learn(mixed, "K1C", "PLA"), [])
+
+    def test_store(self):
+        from filaforge.core import journal
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        j = journal.Journal(folder)
+        first = j.log({"key": "a", "file": "Benchy"}, "ok")
+        j.log({"key": "a", "file": "Benchy"}, "stringing")             # the same slice: replaced
+        self.assertEqual([e["outcome"] for e in j.entries()], ["stringing"])
+        with self.assertRaises(ValueError):
+            j.log({"key": "b"}, "nonsense")
+        self.assertTrue(j.remove(j.entries()[0]["id"]))
+        self.assertFalse(j.remove(first["id"]))
+        self.assertEqual(j.entries(), [])

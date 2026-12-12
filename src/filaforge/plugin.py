@@ -15,7 +15,7 @@ import webbrowser
 
 import orca
 
-from .core import cooling, defects, files, gcode, preflight, habits, history, measured, merge, process, research, review, spoolman, writer
+from .core import cooling, defects, files, gcode, journal, preflight, habits, history, measured, merge, process, research, review, spoolman, writer
 from .core.model import Identity
 from .core.net import Fetcher
 from .core.sources import ofd, orca_presets, spoolmandb
@@ -56,7 +56,9 @@ def _setup_log():
         pass
 
 
-DEFAULTS = {"spoolman_url": "", "language": "auto", "online": True, "origins": [], "habits": {}, "enclosed_printers": []}
+DEFAULTS = {"spoolman_url": "", "language": "auto", "online": True, "origins": [], "habits": {}, "enclosed_printers": [],
+            "check_cooling": False, "print_journal": False}
+OPTIONS = ("check_cooling", "print_journal")     # optional features, off until switched on in the settings
 
 
 def read_settings():
@@ -919,6 +921,27 @@ def _identity(data):
     return research.identity_from(data or {})
 
 
+def print_journal():
+    return journal.Journal(own_dir())
+
+
+def journal_key(path, at, extruder):
+    """One slice of one filament: the journal keeps one outcome for it."""
+    return "%s|%.3f|%d" % (os.path.basename(path or ""), at or 0.0, extruder)
+
+
+def journal_info(entries, ctx, key):
+    """The journal part of a pre-flight report: what is logged for this slice, the limits learned for the printer
+    and material, the newest entries."""
+    learned = journal.learn(entries, ctx["model"], ctx["cls"])
+    logged = next((e for e in reversed(entries) if e.get("key") == key), None)
+    same = [e for e in entries if e.get("model") == ctx["model"] and e.get("cls") == ctx["cls"]]
+    return {"key": key, "logged": logged and logged.get("outcome"), "logged_id": logged and logged.get("id"),
+            "limits": learned, "count": len(same), "needed": journal.MIN_ENTRIES,
+            "recent": [{k: e.get(k) for k in ("id", "at", "file", "label", "outcome", "metrics")}
+                       for e in list(reversed(entries))[:8]]}
+
+
 class Tab:
     """The page's messages. post: posts a dict to the page (any thread)."""
 
@@ -1004,14 +1027,17 @@ class Tab:
         contexts = [primary if slot["extruder"] == primary["extruder"] else
                     preflight_context(bundle, result, slot["extruder"]) for slot in primary["filaments"]]
         title = model or plate_title() or os.path.basename(path)
-        url = read_settings()["spoolman_url"]
+        settings = read_settings()
+        url = settings["spoolman_url"]
         remembered = read_spool_assignments() if url and any(ctx["spoolman_id"] for ctx in contexts) else {}
+        use_journal = bool(settings.get("print_journal"))
         loaded = self.loaded_spools.copy()
         load_spools = data.get("spools") is True
 
         def work():
             reports = []
             available = {}
+            logged = print_journal().entries() if use_journal else []
             for ctx in contexts:
                 fid = ctx["spoolman_id"]
                 linked = bool(url and fid and ctx["printer_preset"])
@@ -1030,7 +1056,12 @@ class Tab:
                 if weight is not None:
                     ctx["spool_left_g"] = weight
                     ctx["spool_label"] = "#%s" % selected_id
+                ctx["cooling"] = bool(settings.get("check_cooling"))
+                if use_journal:
+                    ctx["journal_limits"] = journal.learn(logged, ctx["model"], ctx["cls"])
                 report = preflight.check(result, ctx)
+                if use_journal:
+                    report["journal"] = journal_info(logged, ctx, journal_key(path, at, ctx["extruder"]))
                 report["can_fit"] = bool(ctx["identity"]) and any(
                     f["code"] in ("flow_over_measured", "flow_at_limit") for f in report["findings"])
                 report.update(filament=ctx["filament"], filament_label=ctx["label"], cls=ctx["cls"],
@@ -1044,7 +1075,8 @@ class Tab:
             selected = next(r for r in reports if r["extruder"] == primary["extruder"])
             report = dict(selected, file=title, at=at, generation=generation, comparison=comparison,
                           filaments=primary["filaments"], process=primary["process"], checks=reports,
-                          shared_temperatures=preflight.shared_temperatures(result, contexts))
+                          shared_temperatures=preflight.shared_temperatures(result, contexts),
+                          options={key: bool(settings.get(key)) for key in OPTIONS})
             with Preflight.lock:
                 if generation == Preflight.generation and request == self.preflight_request:
                     self.reply("preflight", report=report)
@@ -1251,12 +1283,41 @@ class Tab:
 
     def on_preflight_apply(self, data):
         bundle, info, chosen, proc_preset, ctx, result = self._preflight_target(data)
+        ctx["cooling"] = bool(read_settings().get("check_cooling"))
         changes = next((f.get("changes") for f in preflight.check(result, ctx)["findings"]
                         if f["code"] == data.get("code")), None)
         if not changes:
             raise ValueError("pf_preview_stale")
         written = write_fix(bundle, info, chosen, proc_preset, changes, reason="preflight")
         self.reply("preflight_applied", code=data.get("code"), written=written, saved=saved_presets(bundle))
+
+    def on_journal_log(self, data):
+        """Log how the checked print came out: data {generation, extruder, outcome}."""
+        if not read_settings().get("print_journal"):
+            raise ValueError("journal_off")
+        with Preflight.lock:
+            result, path, model, at = Preflight.result, Preflight.path, Preflight.model, Preflight.at
+            if result is None or data.get("generation") != Preflight.generation:
+                raise ValueError("pf_preview_stale")
+        slot = data.get("extruder")
+        if type(slot) is not int or slot not in result.used_extruders():
+            raise ValueError("pf_preview_stale")
+        ctx = preflight_context(orca.host.preset_bundle(), result, slot)
+        entry = {"key": journal_key(path, at, slot), "file": model or plate_title() or os.path.basename(path),
+                 "printer": ctx["printer_preset"] or result.setting("printer_settings_id") or "",
+                 "model": ctx["model"], "filament": ctx["filament"], "label": ctx["label"], "cls": ctx["cls"],
+                 "nozzle": ctx["nozzle"], "process": ctx["process"],
+                 "metrics": preflight.metrics(result, slot),
+                 "findings": [f["code"] for f in preflight.check(result, dict(ctx, cooling=True))["findings"]]}
+        stored = print_journal().log(entry, data.get("outcome"))
+        log.info("journal: %s %s -> %s", stored["file"], stored["label"], stored["outcome"])
+        self.reply("journal_logged", id=stored["id"], outcome=stored["outcome"])
+        self.on_preflight({})
+
+    def on_journal_remove(self, data):
+        if print_journal().remove(str(data.get("id") or "")):
+            self.reply("journal_removed", id=data.get("id"))
+        self.on_preflight({})
 
     def on_orca_filaments(self, data):
         self.reply("orca_filaments", items=user_filaments(orca.host.preset_bundle()))
@@ -1272,6 +1333,9 @@ class Tab:
             changes["language"] = data["language"]
         if isinstance(data.get("online"), bool):
             changes["online"] = data["online"]
+        for key in OPTIONS:
+            if isinstance(data.get(key), bool):
+                changes[key] = data[key]
         if isinstance(data.get("habits"), dict):
             changes["habits"] = habits.clean_overrides(data["habits"])
         if isinstance(data.get("enclosed"), dict):
