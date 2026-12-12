@@ -45,11 +45,19 @@ input[type=checkbox] { accent-color: var(--accent); }
 [hidden] { display: none !important; }
 
 header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
-button.hb { display: inline-flex; align-items: center; gap: 7px; padding-left: 11px; }
-button.hb .ico { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
-                 transition: transform .15s ease; }
-button.hb:hover .ico { transform: scale(1.12); }
-button.hb .count { margin-left: 0; }
+button.hb { display: inline-flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; min-height: 40px; border-radius: 10px;
+            font-weight: 600; font-size: 13px; background: var(--panel); border-color: var(--border);
+            transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .15s ease; }
+button.hb .ico { width: 28px; height: 28px; padding: 5px; box-sizing: border-box; flex: none; border-radius: 8px; fill: none;
+                 stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+                 background: color-mix(in srgb, var(--accent) 13%, transparent); transition: background .15s ease, stroke .15s ease; }
+button.hb:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); transform: translateY(-1px);
+                  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+                  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 18%, transparent); }
+button.hb:hover .ico { background: var(--accent); stroke: var(--accent-fg); }
+button.hb:active { transform: translateY(0); box-shadow: none; }
+button.hb .count { margin-left: -2px; }
+header .hb + .hb { margin-left: -4px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
 .brand img { width: 32px; height: 32px; margin: -6px 0; }
 .wordmark { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
