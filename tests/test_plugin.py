@@ -485,6 +485,41 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(self.plugin.store().get(ident, "Creality K1C", 0.4)[key],
                          float(nxt["changes"][0]["after"]))
 
+    def test_spoolman_plan_then_write(self):
+        import json as _json
+        from filaforge.core import spoolman as sm
+        store = {"extra": {sm.FIELD: _json.dumps(_json.dumps({"*": {"nozzle_temperature": "270"}}))}}
+        calls = []
+
+        class Fake(sm.Client):
+            def __init__(self, url):
+                pass
+
+            def call(self, method, path, body=None):
+                calls.append((method, path))
+                if path == "field/filament":
+                    return [{"key": sm.FIELD}]
+                if method == "GET":
+                    return {"id": 52, "extra": dict(store["extra"])}
+                store["extra"] = body["extra"]
+                return {}
+
+        real = self.plugin.spoolman.Client
+        self.plugin.spoolman.Client = Fake
+        self.addCleanup(setattr, self.plugin.spoolman, "Client", real)
+        self.send(cmd="settings", spoolman_url="192.168.1.2:7912")
+        rows = [{"orca_key": "nozzle_temperature", "value": "275"}, {"orca_key": "fan_max_speed", "value": "40"}]
+        plan = self.last("spoolman_plan", self.send(cmd="spoolman_plan", spoolman_id=52, section="Snapmaker U1",
+                                                    settings=rows))
+        written = self.last("spoolman_written", self.send(cmd="spoolman_write", spoolman_id=52, section="Snapmaker U1",
+                                                          plan=plan["plan"], settings=rows))
+        self.assertEqual(written["added"], ["fan_max_speed"])     # 270 for every printer differs: not overwritten unticked
+        saved = _json.loads(_json.loads(store["extra"][sm.FIELD]))
+        self.assertEqual(saved["Snapmaker U1"]["fan_max_speed"], "40")
+        # a plan is used once
+        self.last("error", self.send(cmd="spoolman_write", spoolman_id=52, section="Snapmaker U1", plan=plan["plan"],
+                                     settings=rows))
+
     def test_options_and_journal(self):
         import test_gcode
         self.send(cmd="init")

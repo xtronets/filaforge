@@ -1516,8 +1516,8 @@ class Tab:
                     result = spoolman.merge_settings(current, section, values)
                     result.pop("data")
                     if request == self.spoolman_request:
-                        expected = spoolman.settings_snapshot(current, section, values)
-                        self.spoolman_preview = (request, url, fid, section, values, result["differs"], expected)
+                        snapshot = spoolman.settings_snapshot(current, section, values)
+                        self.spoolman_preview = (request, url, fid, section, values, result["differs"], snapshot)
                         self.reply("spoolman_plan", plan=request, section=section, id=fid, values=values, **result)
             except Exception as error:
                 self.fail("spoolman_write" if write else "spoolman_plan", error)
