@@ -552,7 +552,8 @@
     "jr_remove": "Supprimer l’entrée",
     "jr_saved": "Noté dans le journal d’impression.",
     "journal_off": "Le journal d’impression est désactivé dans les réglages.",
-    "journal_bad_outcome": "Résultat d’impression inconnu."
+    "journal_bad_outcome": "Résultat d’impression inconnu.",
+    "habits_applied": "Enregistré. Le filament ouvert est recalculé avec les nouvelles habitudes."
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",

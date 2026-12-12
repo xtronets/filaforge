@@ -552,7 +552,8 @@
     "jr_remove": "Eintrag löschen",
     "jr_saved": "Im Druckjournal gespeichert.",
     "journal_off": "Das Druckjournal ist in den Einstellungen ausgeschaltet.",
-    "journal_bad_outcome": "Unbekanntes Druckergebnis."
+    "journal_bad_outcome": "Unbekanntes Druckergebnis.",
+    "habits_applied": "Gespeichert. Das geöffnete Filament wird mit den neuen Gewohnheiten neu berechnet."
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",

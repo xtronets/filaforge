@@ -552,7 +552,8 @@
     "jr_remove": "Smazat záznam",
     "jr_saved": "Uloženo v deníku tisků.",
     "journal_off": "Deník tisků je v nastavení vypnutý.",
-    "journal_bad_outcome": "Neznámý výsledek tisku."
+    "journal_bad_outcome": "Neznámý výsledek tisku.",
+    "habits_applied": "Uloženo. Otevřený filament přepočítávám s novými zvyklostmi."
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",

@@ -887,6 +887,7 @@ const T = {
     err: 'Błąd: {m}', brand_missing: 'Podaj producenta.', step_ofd: 'Open Filament Database…', step_spoolmandb: 'SpoolmanDB…', step_orca: 'Presety Orki…', step_tds: 'Karta techniczna…',
     habits: 'Materiały', habits_title: 'Zwyczaje materiałów',
     habits_note: 'Mnożniki prędkości i przyspieszeń dla procesu: 1 = bez zmian, 0,7 = 70% prędkości z procesu drukarki. Puste pole w grupie (np. Mosty) bierze wartość z kolumny „Wszystkie”. Kolumny presetu filamentu to szacunki FilaForge: wygrywa z nimi preset producenta, karta techniczna i Twój pomiar. Puste pole = nie proponuj. Zmienione pola są podświetlone.',
+    habits_applied: 'Zapisane. Przeliczam otwarty filament z nowymi zwyczajami.',
     habits_reset: 'Przywróć domyślne', habits_saved: 'Zapisane. Kliknij „Szukaj danych” albo „Przelicz”, żeby zobaczyć nowe wartości.',
     h_speed: 'Prędkości (×)', h_accel: 'Przyspieszenia (×)', h_filament: 'Preset filamentu', h_cooling: 'Chłodzenie',
     hf_all: 'Wszystkie', hf_outer: 'Ściana zewn.', hf_inner: 'Ściany wewn.', hf_top: 'Góra', hf_infill: 'Wypełn.', hf_bridge: 'Mosty',
@@ -1258,6 +1259,7 @@ const T = {
     err: 'Error: {m}', brand_missing: 'Type the brand.', step_ofd: 'Open Filament Database…', step_spoolmandb: 'SpoolmanDB…', step_orca: 'OrcaSlicer presets…', step_tds: 'Data sheet…',
     habits: 'Materials', habits_title: 'Material habits',
     habits_note: 'Speed and acceleration factors for the process: 1 = unchanged, 0.7 = 70% of the printer process’s speed. An empty field in a group (e.g. Bridges) takes the “All” column. The filament preset columns are FilaForge’s estimates: a maker’s preset, a data sheet and your own measurement win over them. An empty field = no suggestion. Changed fields are highlighted.',
+    habits_applied: 'Saved. Recalculating the open filament with the new habits.',
     habits_reset: 'Restore defaults', habits_saved: 'Saved. Click “Find data” or “Calculate” to see the new values.',
     h_speed: 'Speeds (×)', h_accel: 'Accelerations (×)', h_filament: 'Filament preset', h_cooling: 'Cooling',
     hf_all: 'All', hf_outer: 'Outer wall', hf_inner: 'Inner walls', hf_top: 'Top', hf_infill: 'Infill', hf_bridge: 'Bridges',
@@ -2072,9 +2074,10 @@ for (const id of ['habits-table', 'habits-table2']) {
 }
 $('btn-habits-reset').addEventListener('click', () => renderHabits(true));
 $('btn-habits-save').addEventListener('click', () => {
+  S.habitsSent = true;              // the reply re-runs the open filament's search with the new table
   send({cmd: 'settings', habits: habitOverrides()});
   $('dlg-habits').close();
-  toast(t('habits_saved'));
+  toast(t(S.result ? 'habits_applied' : 'habits_saved'));
 });
 document.body.addEventListener('click', e => {
   const b = e.target.closest('[data-enclosed]');
@@ -2554,7 +2557,10 @@ function onMessage(m) {
         renderOrca(); renderReview(); renderSaved(); renderPreflight();
         if (S.target && !S.result) renderCalib();
       }
-      if (S.result && changed) renderResult();     // the material table or an enclosure: the open plan stays
+      if (S.habitsSent) {
+        S.habitsSent = false;
+        if (S.result) research();                  // the material table changed: the open filament's values with it
+      } else if (S.result && changed) renderResult();     // the material table or an enclosure: the open plan stays
       if (S.settings.spoolman_url && changed) send({cmd: 'spoolman_list'});
       if (before.url !== S.settings.spoolman_url) send({cmd: 'preflight'});
       break; }
