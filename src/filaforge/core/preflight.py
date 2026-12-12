@@ -223,6 +223,32 @@ def cooling(result, extruder, cls):
     return out
 
 
+def fan_threshold(result, extruder):
+    """A part fan the preset asks for that its thresholds keep off: fan_cooling_layer_time (the layer time below which
+    the fan runs at all) not above slow_down_layer_time (where it reaches its highest)."""
+    fan_time = result.number("fan_cooling_layer_time", extruder)
+    slow = result.number("slow_down_layer_time", extruder)
+    top = max(result.number("fan_max_speed", extruder) or 0, result.number("fan_min_speed", extruder) or 0)
+    if fan_time is None or not slow or top <= 0 or fan_time > slow:
+        return []
+    skip = int(result.number("close_fan_the_first_x_layers", extruder) or 1)
+    layers = [lay for lay in _printing_layers(result, extruder) if lay.index >= skip]
+    seconds = off = 0.0
+    for lay in layers:
+        for (tool, role), (sec, weighted) in lay.tool_fan.items():
+            if tool == extruder and role not in BRIDGE_ROLES:
+                seconds += sec
+                if weighted <= 0:
+                    off += sec
+    share = off / seconds if seconds else 0.0
+    if seconds and share < 0.5:
+        return []                       # the G-code shows the fan running after all (another fan setting wins)
+    after = 60 if slow < 60 else int(slow) + 30
+    return [_finding("fan_threshold", "warn", {"fan_time": _f(fan_time), "slow": _f(slow), "off": _f(share * 100, 0)},
+                     [{"target": "filament", "key": "fan_cooling_layer_time", "before": _f(fan_time),
+                       "after": str(after)}])]
+
+
 def metrics(result, extruder):
     """The numbers the print journal keeps for each logged print and learns your limits from (higher = riskier):
     the p99 flow, the mean retractions per printing layer, the share of layers too short to cool."""
@@ -341,11 +367,15 @@ def check(result, ctx):
                                 [{"target": "process", "key": "brim_type", "before": brim or "no_brim",
                                   "after": "outer_only"}]))
 
-    # 6. optional: cooling
+    # 6. the part fan switched off by its own thresholds: OrcaSlicer runs it only on layers shorter than
+    # fan_cooling_layer_time, so one at or below slow_down_layer_time leaves almost every layer without it
+    out.extend(fan_threshold(result, extruder))
+
+    # 7. optional: cooling
     if ctx.get("cooling"):
         out.extend(cooling(result, extruder, cls))
 
-    # 7. optional: what your own logged prints say about this one
+    # 8. optional: what your own logged prints say about this one
     if ctx.get("journal_limits"):
         values = metrics(result, extruder)
         for limit in ctx["journal_limits"]:

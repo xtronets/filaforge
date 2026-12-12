@@ -553,7 +553,11 @@
     "jr_saved": "Noté dans le journal d’impression.",
     "journal_off": "Le journal d’impression est désactivé dans les réglages.",
     "journal_bad_outcome": "Résultat d’impression inconnu.",
-    "habits_applied": "Enregistré. Le filament ouvert est recalculé avec les nouvelles habitudes."
+    "habits_applied": "Enregistré. Le filament ouvert est recalculé avec les nouvelles habitudes.",
+    "pf_fan_threshold": "Le ventilateur ne tourne presque pas",
+    "pfw_fan_threshold": "Le seuil minimal du ventilateur a un temps de couche de {fan_time} s et le seuil maximal {slow} s. OrcaSlicer n’allume le ventilateur que sur les couches de moins de {fan_time} s, donc {off}% de l’impression se fait sans ventilation malgré les vitesses réglées. Le temps du seuil minimal doit être plus long que celui du seuil maximal.",
+    "hf_fan_time": "Ventilateur jusqu’à (s)",
+    "hh_fan_time": "Temps de couche du seuil minimal du ventilateur : il ne tourne que sur les couches plus courtes. Doit être plus long que le temps de couche min."
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",
@@ -647,6 +651,7 @@
     "enable_overhang_bridge_fan": "Refroidissement de la pièce",
     "seam_slope_type": "Couture et bosses",
     "slow_down_min_speed": "Vitesse min. lors du ralentissement",
-    "slow_down_for_layer_cooling": "Ralentir pour refroidir la couche"
+    "slow_down_for_layer_cooling": "Ralentir pour refroidir la couche",
+    "fan_cooling_layer_time": "Seuil minimal du ventilateur – temps de couche"
   }
 }

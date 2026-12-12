@@ -29,6 +29,7 @@ FIELDS = {
     "bridge_fan": ("int", 0, 100),          # % part fan on bridges and overhangs
     "full_fan_layer": ("int", 1, 10),       # the layer from which the part fan runs at full speed
     "layer_time": ("int", 0, 60),           # s, a shorter layer slows down and gets the highest fan
+    "fan_time": ("int", 1, 300),            # s, the part fan runs (from fan_min up) on layers shorter than this
     "aux_fan": ("int", 0, 100),             # % auxiliary (side) fan, on a printer that has one
     "fan_off_layers": ("int", 0, 10),       # first layers without the part fan
     "chamber": ("int", 0, 90),              # °C, for a printer that heats its chamber
@@ -39,24 +40,24 @@ SPEED_GROUPS = {"outer_wall_speed": "outer", "scarf_joint_speed": "outer", "inne
                 "bridge_speed": "bridge", "internal_bridge_speed": "bridge"}
 ACCEL_GROUPS = {"outer_wall_acceleration": "outer_accel"}
 
-_PLA_FANS = {"fan_min": 100, "fan_max": 100, "full_fan_layer": 3, "layer_time": 8, "aux_fan": 70}
+_PLA_FANS = {"fan_min": 100, "fan_max": 100, "full_fan_layer": 3, "layer_time": 8, "fan_time": 100, "aux_fan": 70}
 DEFAULTS = {
     "PLA": {"bridge_fan": 100, **_PLA_FANS},
     "SILK": {"outer": 0.6, "inner": 0.85, "top": 0.7, "outer_accel": 0.7, "bridge_fan": 100, **_PLA_FANS},
     # PETG sags less and strings less with slower bridges and a gentler fan; PLA wants the opposite
     "PETG": {"outer": 0.7, "inner": 0.85, "top": 0.75, "infill": 0.85, "bridge": 0.8, "bridge_fan": 60,
-             "fan_min": 30, "fan_max": 60, "full_fan_layer": 3, "layer_time": 10, "aux_fan": 20},
+             "fan_min": 30, "fan_max": 60, "full_fan_layer": 3, "layer_time": 10, "fan_time": 60, "aux_fan": 20},
     # warping materials: little fan, none from the side, so the layers stay warm enough to bond
     "ABS": {"outer": 0.85, "top": 0.85, "bridge_fan": 50, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
-            "fan_min": 10, "fan_max": 30, "full_fan_layer": 4, "layer_time": 12, "aux_fan": 0},
+            "fan_min": 10, "fan_max": 30, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
     "ASA": {"outer": 0.85, "top": 0.85, "bridge_fan": 50, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
-            "fan_min": 10, "fan_max": 35, "full_fan_layer": 4, "layer_time": 12, "aux_fan": 0},
+            "fan_min": 10, "fan_max": 35, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
     "PC": {"all": 0.7, "bridge_fan": 40, "fan_off_layers": 4, "chamber": 55, "enclosure": True,
-           "fan_min": 0, "fan_max": 30, "full_fan_layer": 5, "layer_time": 15, "aux_fan": 0},
+           "fan_min": 0, "fan_max": 30, "full_fan_layer": 5, "layer_time": 15, "fan_time": 60, "aux_fan": 0},
     "PA": {"all": 0.7, "bridge_fan": 40, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
-           "fan_min": 0, "fan_max": 40, "full_fan_layer": 4, "layer_time": 12, "aux_fan": 0},
+           "fan_min": 0, "fan_max": 40, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
     "CF": {"outer": 0.8, "top": 0.8},
-    "TPU": {"all": 0.3, "accel": 0.5, "fan_min": 100, "fan_max": 100, "full_fan_layer": 3, "layer_time": 8},
+    "TPU": {"all": 0.3, "accel": 0.5, "fan_min": 100, "fan_max": 100, "full_fan_layer": 3, "layer_time": 8, "fan_time": 100},
 }
 
 

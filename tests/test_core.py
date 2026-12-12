@@ -821,6 +821,18 @@ class CoolingTests(unittest.TestCase):
         none = research.habit_observations(Identity("X", "PETG", ""), row, "PETG", aux_fan=False)
         self.assertNotIn("aux_fan", {o.key for o in none})
 
+    def test_fan_threshold_time_reaches_the_preset(self):
+        # without it the parent's value stays; a parent with 4 s left the part fan off on every longer layer
+        from filaforge.core import habits, merge, research
+        from filaforge.core.model import Identity
+        obs = research.habit_observations(Identity("Sunlu", "PA", ""), habits.table()["PA"], "PA")
+        rows = {r["orca_key"]: r for r in merge.orca_settings(merge.merge(obs), {"fan_cooling_layer_time": "4"})}
+        self.assertEqual(rows["fan_cooling_layer_time"]["value"], "60")
+        self.assertTrue(rows["fan_cooling_layer_time"]["apply"])
+        for cls, row in habits.table().items():
+            if "fan_time" in row:
+                self.assertGreater(row["fan_time"], row["layer_time"], cls)
+
 
 class FetcherCacheTests(unittest.TestCase):
     def test_copy_kept_and_refresh(self):

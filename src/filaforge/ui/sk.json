@@ -553,7 +553,11 @@
     "jr_saved": "Uložené v denníku tlačí.",
     "journal_off": "Denník tlačí je v nastaveniach vypnutý.",
     "journal_bad_outcome": "Neznámy výsledok tlače.",
-    "habits_applied": "Uložené. Otvorený filament prepočítavam s novými zvyklosťami."
+    "habits_applied": "Uložené. Otvorený filament prepočítavam s novými zvyklosťami.",
+    "pf_fan_threshold": "Ventilátor takmer nebeží",
+    "pfw_fan_threshold": "Minimálny prah ventilátora má čas vrstvy {fan_time} s a maximálny {slow} s. OrcaSlicer zapína ventilátor len pri vrstvách kratších než {fan_time} s, takže {off}% tlače ide bez ofuku, hoci sú rýchlosti nastavené. Čas minimálneho prahu musí byť dlhší než maximálneho.",
+    "hf_fan_time": "Ventilátor do (s)",
+    "hh_fan_time": "Čas vrstvy minimálneho prahu ventilátora: ventilátor beží len pri kratších vrstvách. Musí byť dlhší než min. čas vrstvy"
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",
@@ -647,6 +651,7 @@
     "enable_overhang_bridge_fan": "Chladenie výtlačku",
     "seam_slope_type": "Šev a výstupky",
     "slow_down_min_speed": "Min. rýchlosť pri spomalení",
-    "slow_down_for_layer_cooling": "Spomalenie pre chladenie vrstvy"
+    "slow_down_for_layer_cooling": "Spomalenie pre chladenie vrstvy",
+    "fan_cooling_layer_time": "Minimálny prah ventilátora – čas vrstvy"
   }
 }

@@ -553,7 +553,11 @@
     "jr_saved": "Im Druckjournal gespeichert.",
     "journal_off": "Das Druckjournal ist in den Einstellungen ausgeschaltet.",
     "journal_bad_outcome": "Unbekanntes Druckergebnis.",
-    "habits_applied": "Gespeichert. Das geöffnete Filament wird mit den neuen Gewohnheiten neu berechnet."
+    "habits_applied": "Gespeichert. Das geöffnete Filament wird mit den neuen Gewohnheiten neu berechnet.",
+    "pf_fan_threshold": "Der Bauteillüfter läuft kaum",
+    "pfw_fan_threshold": "Die minimale Lüfterschwelle hat eine Schichtzeit von {fan_time} s, die maximale {slow} s. OrcaSlicer schaltet den Lüfter nur bei Schichten unter {fan_time} s ein, daher laufen {off}% des Drucks ohne Lüfter, trotz der eingestellten Drehzahlen. Die Zeit der minimalen Schwelle muss länger sein als die der maximalen.",
+    "hf_fan_time": "Lüfter bis (s)",
+    "hh_fan_time": "Schichtzeit der minimalen Lüfterschwelle: der Lüfter läuft nur bei kürzeren Schichten. Muss länger sein als die min. Schichtzeit"
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",
@@ -647,6 +651,7 @@
     "enable_overhang_bridge_fan": "Bauteilkühlung",
     "seam_slope_type": "Naht und Materialpickel",
     "slow_down_min_speed": "Min. Geschwindigkeit beim Verlangsamen",
-    "slow_down_for_layer_cooling": "Verlangsamen für Schichtkühlung"
+    "slow_down_for_layer_cooling": "Verlangsamen für Schichtkühlung",
+    "fan_cooling_layer_time": "Minimale Lüfterschwelle – Schichtzeit"
   }
 }

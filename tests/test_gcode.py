@@ -306,3 +306,19 @@ class CoolingTests(unittest.TestCase):
         self.assertEqual(found["journal_risk"]["vars"]["value"], "3")
         limits[0]["limit"] = 4
         self.assertNotIn("journal_risk", [f["code"] for f in preflight.check(r, {"cls": "PETG", "journal_limits": limits})["findings"]])
+
+
+class FanThresholdTests(unittest.TestCase):
+    def test_fan_kept_off_by_its_thresholds(self):
+        cfg = {"fan_cooling_layer_time": "4", "slow_down_layer_time": "12", "fan_min_speed": "20", "fan_max_speed": "50"}
+        r = gcode.parse(fan_gcode(fan_s=0, config=cfg))
+        found = {f["code"]: f for f in preflight.check(r, {"cls": "PA"})["findings"]}
+        self.assertEqual(found["fan_threshold"]["vars"]["off"], "100")
+        self.assertEqual(found["fan_threshold"]["changes"], [{"target": "filament", "key": "fan_cooling_layer_time",
+                                                              "before": "4", "after": "60"}])
+        # sane thresholds, or a preset that wants no fan, or a fan the G-code shows running: nothing
+        for over in ({"fan_cooling_layer_time": "60"}, {"fan_min_speed": "0", "fan_max_speed": "0"}):
+            r = gcode.parse(fan_gcode(fan_s=0, config=dict(cfg, **over)))
+            self.assertNotIn("fan_threshold", [f["code"] for f in preflight.check(r, {"cls": "PA"})["findings"]])
+        r = gcode.parse(fan_gcode(fan_s=128, config=cfg))
+        self.assertNotIn("fan_threshold", [f["code"] for f in preflight.check(r, {"cls": "PA"})["findings"]])
