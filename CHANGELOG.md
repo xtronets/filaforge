@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0
+
+### Polski
+
+- Kontrola ostrzega **„Wentylator prawie nie pracuje”**, gdy czas warstwy przy Minimalnym progu wentylatora nie jest dłuższy niż przy Maksymalnym progu. Orka włącza wtedy wentylator tylko na bardzo krótkich warstwach, więc większość wydruku idzie bez nawiewu mimo ustawionych prędkości. **Popraw** ustawia 60 s.
+- FilaForge ustawia ten czas w presecie filamentu (nowa kolumna **Wentylator do (s)** w **Materiałach**: 60 s dla PETG, ABS, ASA, PC i PA, 100 s dla PLA i TPU), zamiast zostawiać wartość z presetu bazowego.
+- Czytelne nazwy ustawień chłodzenia w tabeli wyników (pełna prędkość wentylatora na warstwie, czasy warstwy progów wentylatora, wentylator pomocniczy).
+
+### English
+
+- The check warns **"The part fan barely runs"** when the fan min threshold's layer time is not longer than the max threshold's. OrcaSlicer then runs the part fan only on very short layers, so most of the print has no fan despite the set speeds. **Fix** sets 60 s.
+- FilaForge sets that time in the filament preset (a new **Fan up to (s)** column in **Materials**: 60 s for PETG, ABS, ASA, PC and PA, 100 s for PLA and TPU) instead of leaving the base preset's value.
+- Readable names for the cooling settings in the results table (full fan speed layer, the fan thresholds' layer times, auxiliary fan).
+
 ## 0.9.9
 
 ### Polski
