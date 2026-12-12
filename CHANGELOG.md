@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.8
+
+### Polski
+
+- Naprawiony zapis ustawień do Spoolmana: **Zapisz w Spoolmanie** kończył się błędem „cannot access local variable 'expected'” (od 0.9.4), a w Spoolmanie nic się nie zapisywało.
+
+### English
+
+- Fixed saving settings to Spoolman: **Save to Spoolman** failed with "cannot access local variable 'expected'" (since 0.9.4) and nothing was written.
+
 ## 0.9.7
 
 ### Polski
