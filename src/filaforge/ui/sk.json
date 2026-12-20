@@ -577,7 +577,15 @@
     "pf_count_stop": "Kritické: {n}",
     "pf_count_warn": "Varovania: {n}",
     "pf_count_info": "Informácie: {n}",
-    "pf_count_ok": "Bez nálezov"
+    "pf_count_ok": "Bez nálezov",
+    "pf_moves": "Prietok a ofuk podľa druhu pohybu",
+    "pf_moves_flow": "Prietok (mm³/s)",
+    "pf_moves_fan": "Ofuk",
+    "pf_moves_off": "bez: {n}%",
+    "pf_moves_rest": "Ostatné pohyby, pod 1% času ({n}): {names}",
+    "pf_moves_sum": "špička {peak} z {lim} mm³/s, ofuk priemerne {fan}%",
+    "pf_moves_marks": "Pruh prietoku: priemer, čiarka: p99, prerušovaná čiara: limit.",
+    "pf_moves_share": "Podiel času"
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",

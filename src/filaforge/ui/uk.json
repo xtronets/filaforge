@@ -577,7 +577,15 @@
     "pf_count_stop": "Критичні: {n}",
     "pf_count_warn": "Попередження: {n}",
     "pf_count_info": "Інформація: {n}",
-    "pf_count_ok": "Без зауважень"
+    "pf_count_ok": "Без зауважень",
+    "pf_moves": "Потік і обдув за видом руху",
+    "pf_moves_flow": "Потік (мм³/с)",
+    "pf_moves_fan": "Обдув",
+    "pf_moves_off": "без: {n}%",
+    "pf_moves_rest": "Інші рухи, менше 1% часу ({n}): {names}",
+    "pf_moves_sum": "пік {peak} з {lim} мм³/с, обдув у середньому {fan}%",
+    "pf_moves_marks": "Смуга потоку: середнє, риска: p99, пунктир: ліміт.",
+    "pf_moves_share": "Частка часу"
   },
   "labels": {
     "nozzle_temperature": "Температура сопла",

@@ -577,7 +577,15 @@
     "pf_count_stop": "Critiques : {n}",
     "pf_count_warn": "Avertissements : {n}",
     "pf_count_info": "Infos : {n}",
-    "pf_count_ok": "Aucune remarque"
+    "pf_count_ok": "Aucune remarque",
+    "pf_moves": "Débit et ventilation par type de mouvement",
+    "pf_moves_flow": "Débit (mm³/s)",
+    "pf_moves_fan": "Ventilation",
+    "pf_moves_off": "sans : {n}%",
+    "pf_moves_rest": "Autres mouvements, moins de 1% du temps ({n}) : {names}",
+    "pf_moves_sum": "pic {peak} sur {lim} mm³/s, ventilation moyenne {fan}%",
+    "pf_moves_marks": "Barre de débit : moyenne, trait : p99, ligne pointillée : limite.",
+    "pf_moves_share": "Part du temps"
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",

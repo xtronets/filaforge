@@ -577,7 +577,15 @@
     "pf_count_stop": "Kritisch: {n}",
     "pf_count_warn": "Warnungen: {n}",
     "pf_count_info": "Hinweise: {n}",
-    "pf_count_ok": "Keine Befunde"
+    "pf_count_ok": "Keine Befunde",
+    "pf_moves": "Fluss und Bauteillüfter je Bewegungsart",
+    "pf_moves_flow": "Fluss (mm³/s)",
+    "pf_moves_fan": "Lüfter",
+    "pf_moves_off": "ohne: {n}%",
+    "pf_moves_rest": "Weitere Bewegungen, unter 1% der Zeit ({n}): {names}",
+    "pf_moves_sum": "Spitze {peak} von {lim} mm³/s, Lüfter im Mittel {fan}%",
+    "pf_moves_marks": "Flussbalken: Mittel, Strich: p99, gestrichelte Linie: Grenze.",
+    "pf_moves_share": "Zeitanteil"
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",

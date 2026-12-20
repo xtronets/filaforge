@@ -8,6 +8,7 @@
 - **Próg włączenia wentylacji dla nawisów** w **Materiałach** (kolumna **Nawisy od (%)**): 25% dla ABS, ASA, PC i PA, 50% dla PETG. Kontrola chłodzenia ostrzega **„Nawisy bez dodatkowego nawiewu”**, gdy wysoki próg (np. 95% z presetu bazowego) odcina nawisom nawiew, a **Popraw** ustawia 25%.
 - Przy zapisie do Spoolmana FF oznacza ustawienia, których Spooler nie przenosi do swoich presetów (sterowanie temperaturą komory) albo przenosi dopiero od wersji 0.43 (próg wentylacji dla nawisów, czas warstwy Minimalnego progu wentylatora).
 - Przejrzystsza **Kontrola**: kafelki z ikonami (czas, zużycie, warstwy, szczyt przepływu, proces), licznik uwag na górze, przy każdej uwadze ikona tematu, pierwsze zdanie na wierzchu i reszta pod **Szczegóły**, zmiany jako znaczniki „przed → po”.
+- Przepływ i nawiew w jednej tabeli z paskami: udział czasu, przepływ względem limitu (średnia, p99, linia limitu) i średni nawiew dla każdego rodzaju ruchu; ruchy poniżej 1% czasu zwinięte, w nagłówku szczyt przepływu i średni nawiew. Przepływ do 2% ponad limit presetu liczy się jako „na granicy”, nie „ponad limit” (Orka trzyma limit, a zaokrąglenie podnosi p99).
 - Domyślne chłodzenie PA: wentylator 15–50%, nawisy i mosty 60% (było 0–40% i 40%). Małe detale i nawisy z nylonu nie miękną już w ciepłej komorze.
 
 ### English
@@ -16,6 +17,7 @@
 - **Overhang fan threshold** in **Materials** (an **Overhangs from (%)** column): 25% for ABS, ASA, PC and PA, 50% for PETG. The cooling check warns **"Overhangs without the overhang fan"** when a high threshold (such as a base preset's 95%) keeps the fan off overhangs, and **Fix** sets 25%.
 - Saving to Spoolman marks the settings Spooler leaves out of its presets (chamber temperature control) or applies only from version 0.43 (overhang fan threshold, the fan min threshold's layer time).
 - A clearer **check**: tiles with icons (time, filament, layers, peak flow, process), a count of findings at the top, a topic icon on every finding, its first sentence up front and the rest under **Details**, changes as "before → after" tags.
+- Flow and part fan in one table with bars: share of time, flow against the limit (mean, p99, the limit line) and mean fan for every kind of move; moves under 1% of the time folded, the peak flow and mean fan in the header. Flow up to 2% over the preset's limit counts as "at the limit", not "above" (OrcaSlicer holds the limit; rounding lifts p99).
 - Default PA cooling: part fan 15–50%, overhangs and bridges 60% (was 0–40% and 40%), so small nylon details and overhangs don't go soft in a warm chamber.
 
 ## 0.10.0
