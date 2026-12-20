@@ -569,7 +569,9 @@
     "pf_fan_first": "erste Schichten ohne Lüfter: {n}",
     "pf_fan_legend": "Ohne die lüfterfreien ersten Schichten. <span class=\"over\">Rot</span>: Bewegungen meist ohne Lüfter, <span class=\"near\">Orange</span>: zur Hälfte ohne, obwohl das Preset Lüfter vorsieht.",
     "hf_overhang_threshold": "Überhänge ab (%)",
-    "hh_overhang_threshold": "Überhang-Lüfterschwelle: Überhänge ab dieser Neigung bekommen den Brückenlüfter (OrcaSlicer: 0, 10, 25, 50, 75, 95%)"
+    "hh_overhang_threshold": "Überhang-Lüfterschwelle: Überhänge ab dieser Neigung bekommen den Brückenlüfter (OrcaSlicer: 0, 10, 25, 50, 75, 95%)",
+    "sp_spooler_no": "Spooler übernimmt das nicht, nur das FF-Preset hat es",
+    "sp_spooler_043": "Spooler übernimmt das ab Version 0.43"
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",

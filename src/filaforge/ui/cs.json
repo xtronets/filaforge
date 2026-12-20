@@ -569,7 +569,9 @@
     "pf_fan_first": "první vrstvy bez ofuku: {n}",
     "pf_fan_legend": "Bez prvních vrstev bez ofuku. <span class=\"over\">Červeně</span> pohyby většinou bez ofuku, <span class=\"near\">oranžově</span> z poloviny, přestože preset ofuk předpokládá.",
     "hf_overhang_threshold": "Převisy od (%)",
-    "hh_overhang_threshold": "Práh ventilátoru pro převisy: převisy od tohoto sklonu dostávají ofuk mostů (OrcaSlicer: 0, 10, 25, 50, 75, 95%)"
+    "hh_overhang_threshold": "Práh ventilátoru pro převisy: převisy od tohoto sklonu dostávají ofuk mostů (OrcaSlicer: 0, 10, 25, 50, 75, 95%)",
+    "sp_spooler_no": "Spooler toto nepřebírá, má to jen preset FF",
+    "sp_spooler_043": "Spooler přebírá od verze 0.43"
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",

@@ -563,6 +563,8 @@ const T = {
     pf_fan_overhang: "nawisy {fan}% od {from}",
     pf_fan_first: "pierwsze warstwy bez nawiewu: {n}",
     pf_fan_legend: "Bez pierwszych warstw bez nawiewu. <span class=\"over\">Na czerwono</span> ruchy w większości bez nawiewu, <span class=\"near\">na pomarańczowo</span> w połowie, choć preset przewiduje nawiew.",
+    sp_spooler_no: "Spooler tego nie przejmuje, jest tylko w presecie FF",
+    sp_spooler_043: "Spooler przejmuje od wersji 0.43",
     pf_short_layers: "Za krótkie warstwy",
     pfw_short_layers: "{n} warstw drukuje się krócej niż {min_time} s (najkrótsza {shortest} s, Z {z} mm). Orka nie mogła ich bardziej zwolnić, więc nie zdążą ostygnąć i mogą się deformować. Pomoże niższa minimalna prędkość albo kilka sztuk naraz na płycie.",
     pf_bridge_fan_low: "Za słaby nawiew na nawisach",
@@ -948,6 +950,8 @@ const T = {
     pf_fan_overhang: "overhangs {fan}% from {from}",
     pf_fan_first: "first layers without fan: {n}",
     pf_fan_legend: "Not counting the fan-free first layers. <span class=\"over\">Red</span>: moves mostly without fan, <span class=\"near\">orange</span>: half without, although the preset asks for fan.",
+    sp_spooler_no: "Spooler doesn’t apply this; only the FF preset has it",
+    sp_spooler_043: "Spooler applies this from version 0.43",
     pf_short_layers: "Layers too short",
     pfw_short_layers: "{n} layers print in less than {min_time} s (the shortest {shortest} s, Z {z} mm). OrcaSlicer couldn’t slow them down any further, so they won’t cool in time and may deform. A lower minimum speed helps, or several copies on the plate.",
     pf_bridge_fan_low: "Too little fan on overhangs",
@@ -2363,6 +2367,10 @@ function renderPreflight() {
   renderFanTable(r);
 }
 // the part fan each kind of move got (from M106 in the G-code), after the fan-free first layers
+// orca_settings keys FilaForge writes that Spooler (bloodf/spooler) leaves out of its presets: in Spoolman they only
+// help FilaForge and other readers; the FF preset has them either way
+const SPOOLER_NOTE = {activate_chamber_temp_control: 'sp_spooler_no', overhang_fan_threshold: 'sp_spooler_043',
+  fan_cooling_layer_time: 'sp_spooler_043'};
 function renderFanTable(r) {
   const fans = Object.entries(r.fan_roles || {}).sort((a, b) => b[1].seconds - a[1].seconds);
   $('pf-fan-box').hidden = !fans.length;
@@ -2692,10 +2700,11 @@ function onMessage(m) {
       if (box.hidden || !S.spool || m.id !== S.spool.id || m.id !== S.resultSpool ||
           !$('sp-section') || m.section !== $('sp-section').value) break;
       const v = k => m.values[k], old = k => (m.existing || {})[k];
-      const add = (m.added || []).map(k => `<li>${esc(label(k))} = <span class="mono">${esc(v(k))}</span></li>`).join('');
+      const sn = k => SPOOLER_NOTE[k] ? ` <span class="muted small">(${esc(t(SPOOLER_NOTE[k]))})</span>` : '';
+      const add = (m.added || []).map(k => `<li>${esc(label(k))} = <span class="mono">${esc(v(k))}</span>${sn(k)}</li>`).join('');
       const diff = (m.differs || []).map(k => `<li><label class="inline"><input type="checkbox" data-ow="${esc(k)}"> ${esc(label(k))}:
-          <span class="mono muted">${esc(old(k))}</span> → <span class="mono">${esc(v(k))}</span></label></li>`).join('');
-      const same = (m.same || []).map(k => `<li>${esc(label(k))} <span class="mono muted">${esc(old(k))}</span></li>`).join('');
+          <span class="mono muted">${esc(old(k))}</span> → <span class="mono">${esc(v(k))}</span></label>${sn(k)}</li>`).join('');
+      const same = (m.same || []).map(k => `<li>${esc(label(k))} <span class="mono muted">${esc(old(k))}</span>${sn(k)}</li>`).join('');
       box.querySelector('.muted.small') && box.querySelector('.muted.small').remove();
       box.querySelectorAll('.planbody').forEach(el => el.remove());
       const div = document.createElement('div');

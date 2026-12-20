@@ -569,7 +569,9 @@
     "pf_fan_first": "premières couches sans ventilation : {n}",
     "pf_fan_legend": "Sans les premières couches non ventilées. <span class=\"over\">En rouge</span> : mouvements surtout sans ventilation, <span class=\"near\">en orange</span> : à moitié, bien que le préréglage prévoie de la ventilation.",
     "hf_overhang_threshold": "Surplombs dès (%)",
-    "hh_overhang_threshold": "Seuil de ventilation des surplombs : les surplombs à partir de cette pente reçoivent la ventilation des ponts (OrcaSlicer : 0, 10, 25, 50, 75, 95%)"
+    "hh_overhang_threshold": "Seuil de ventilation des surplombs : les surplombs à partir de cette pente reçoivent la ventilation des ponts (OrcaSlicer : 0, 10, 25, 50, 75, 95%)",
+    "sp_spooler_no": "Spooler ne l’applique pas ; seul le préréglage FF l’a",
+    "sp_spooler_043": "Spooler l’applique depuis la version 0.43"
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",
