@@ -20,32 +20,24 @@ i z Twoich własnych pomiarów. Przy każdej wartości widać, skąd pochodzi i 
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
-## Nowości w 0.9.7
+## FilaForge 1.0
 
-- **Kontrola chłodzenia** (opcja): za krótkie warstwy, za słaby nawiew na nawisach i mostach oraz za mocny nawiew przy
-  ABS, ASA, PC i PA, każda uwaga z poprawką jednym kliknięciem.
-- **Dziennik wydruków** (opcja): zapisujesz, jak wyszedł wydruk, a FilaForge uczy się z Twoich wydruków progów,
-  od których pojawiały się defekty, i ostrzega przed nimi.
-- Obie funkcje włączasz w **Ustawieniach → Funkcje dodatkowe**. Szczegóły w sekcji
-  [Funkcje dodatkowe](#funkcje-dodatkowe-włączane-w-ustawieniach).
-- Większe i czytelniejsze przyciski w nagłówku.
+Pierwsze stabilne wydanie. Najważniejsze, co doszło w serii 0.9 i w 1.0:
 
-## Nowości w 0.9.5
-
-- **Jedna tabela dla całej płyty.** Kontrola pokazuje użyte głowice lub sloty z filamentem, dyszą, zużyciem,
-  zapasem na szpuli i najważniejszą uwagą. Kliknięcie wiersza otwiera szczegóły tego filamentu.
-- **Pokaż warstwy.** Przy uwagach o przepływie i retrakcjach widać zakresy warstw i wysokości Z, w których
-  problem występuje.
-- **Szpule ze Spoolmana.** Wskazujesz szpulę założoną w każdej głowicy i slocie, a FilaForge porównuje jej
-  zapas ze zużyciem. Po ponownym uruchomieniu proponuje ostatnią szpulę i liczy zapas dopiero po potwierdzeniu.
-- **Wspólne temperatury przy kilku filamentach.** Różnice temperatur stołu (pierwsza i kolejne warstwy) oraz
-  komory między presetami, a przy zapisanym zakresie dla płyty PEI także cel pierwszej warstwy poza zakresem.
-- **Podgląd zmian procesu.** Przed zapisem widzisz, co się zmieni. **Zapisz i wybierz proces** tworzy proces
-  FF, a **Wróć do poprzedniego procesu** przywraca poprzedni.
-- **Porównanie dwóch ostatnich cięć** tej samej płyty: proces, czas druku, zużycie i najwyższe p99 przepływu.
+- **Kontrola przed wydrukiem.** Po każdym cięciu FilaForge czyta G-code i porównuje go z Twoimi pomiarami,
+  presetem i szpulą. Uwagi poprawiasz jednym kliknięciem. W 1.0 okno ma kafelki z ikonami, licznik uwag i krótkie
+  uwagi ze szczegółami pod spodem.
+- **Przepływ i nawiew według rodzaju ruchu** w jednej tabeli z paskami: od razu widać, które ruchy idą na granicy
+  przepływu, a które bez nawiewu.
+- **Chłodzenie, które naprawdę działa.** FilaForge ustawia czas warstwy Minimalnego progu wentylatora i próg
+  włączenia wentylacji dla nawisów, a Kontrola ostrzega, gdy preset zostawia wentylator albo nawisy bez nawiewu.
+- **Opcje w Ustawieniach:** kontrola chłodzenia (za krótkie warstwy, nawiew na nawisach, za mocny nawiew przy
+  materiałach, które się wypaczają) i dziennik wydruków, który uczy się z Twoich wydruków progów defektów.
+- **Jedna tabela dla całej płyty**, szpule ze Spoolmana dla każdej głowicy i slotu, **Pokaż warstwy**, wspólne
+  temperatury przy kilku filamentach, podgląd i cofanie zmian procesu.
 - **Siedem języków interfejsu**: polski, angielski, niemiecki, czeski, słowacki, ukraiński i francuski.
 
-Pełna lista zmian od 0.9.1 jest w [CHANGELOG.md](CHANGELOG.md).
+Pełna lista zmian jest w [CHANGELOG.md](CHANGELOG.md).
 
 ## Spis treści
 
@@ -219,8 +211,13 @@ i najważniejsza uwaga. Kliknij wiersz, żeby zobaczyć szczegóły tego filamen
 | Różne temperatury materiałów | kilka filamentów z różną temperaturą stołu lub komory | dobierz wspólną wartość |
 
 - **Pokaż warstwy** przy uwagach o przepływie i retrakcjach rozwija zakresy warstw i wysokości Z.
-- **Tabela przepływu** pokazuje średnią, p95 i p99 każdego rodzaju ruchu. Czerwony: ponad limit filamentu,
-  pomarańczowy: od 90% limitu, niebieski: ruchy hamowane przez limit presetu niższy niż Twój pomiar.
+- **Przepływ i nawiew według rodzaju ruchu**: dla każdego rodzaju ruchu pasek udziału czasu, pasek przepływu
+  (średnia, kreska p99, linia przerywana limitu) i pasek średniego nawiewu. Czerwony: ponad limit filamentu,
+  pomarańczowy: od 90% limitu, niebieski: ruchy hamowane przez limit presetu niższy niż Twój pomiar. Nawiew jest
+  czerwony lub pomarańczowy, gdy ruch idzie w większości bez nawiewu, choć preset go przewiduje. Ruchy poniżej 1%
+  czasu są zwinięte. Przepływ do 2% ponad limit presetu liczy się jako „na granicy”.
+- **Wentylator prawie nie pracuje** (zawsze): czas warstwy Minimalnego progu wentylatora nie jest dłuższy niż
+  Maksymalnego, więc Orka włącza wentylator tylko na bardzo krótkich warstwach. **Popraw** ustawia 60 s.
 - **Szpula.** Szpulę założoną w głowicy lub slocie wybierasz z listy Spoolmana. FilaForge zapamiętuje wybór dla
   drukarki, głowicy i slotu, a po ponownym uruchomieniu proponuje go do potwierdzenia. Bez wskazanej szpuli
   zapas jest nieznany: FilaForge nie zgaduje, która szpula jest w drukarce.
@@ -245,6 +242,8 @@ Obie są domyślnie wyłączone. Włączasz je w **Ustawieniach**, w sekcji **Fu
   - **Za słaby nawiew na nawisach**: nawisy i mosty z nawiewem poniżej 80% (PLA) lub 40% (PETG, TPU). **Popraw** ustawia
     nawiew na nawisach i mostach.
   - **Za mocny nawiew**: ABS, ASA, PC i PA drukowane średnio przy ponad 50% nawiewu. **Popraw** ogranicza nawiew do 50%.
+  - **Nawisy bez dodatkowego nawiewu**: wysoki próg włączenia wentylacji dla nawisów (np. 95%) odcina nawisom
+    nawiew. **Popraw** ustawia 25%.
 - **Dziennik wydruków.** Pod uwagami Kontroli zapisujesz, jak wyszedł wydruk: **Udany** albo defekt z listy. Wpis
   zawiera liczby z G-code: przepływ p99, średnią liczbę retrakcji na warstwę i udział za krótkich warstw. Gdy dla
   drukarki i materiału jest co najmniej 5 wpisów, w tym co najmniej dwa z tym samym defektem, FilaForge szuka wartości,

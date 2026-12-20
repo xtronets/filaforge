@@ -1,24 +1,40 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+Pierwsze stabilne wydanie. FilaForge robi presety filamentów z otwartych baz, kart technicznych i Twoich pomiarów, dobiera chłodzenie, sprawdza każdy pocięty G-code przed drukiem i pomaga naprawić defekty wydruku.
+
+First stable release. FilaForge builds filament presets from open databases, data sheets and your measurements, sets the cooling, checks every sliced G-code before printing and helps fix print defects.
 
 ### Polski
 
-- **Nawiew według rodzaju ruchu** w Kontroli: średni nawiew i udział czasu bez nawiewu dla ścian, nawisów, mostów i wypełnienia, z ustawieniami wentylatora, z którymi pocięto model. Na czerwono ruchy w większości bez nawiewu, choć preset go przewiduje.
-- **Próg włączenia wentylacji dla nawisów** w **Materiałach** (kolumna **Nawisy od (%)**): 25% dla ABS, ASA, PC i PA, 50% dla PETG. Kontrola chłodzenia ostrzega **„Nawisy bez dodatkowego nawiewu”**, gdy wysoki próg (np. 95% z presetu bazowego) odcina nawisom nawiew, a **Popraw** ustawia 25%.
-- Przy zapisie do Spoolmana FF oznacza ustawienia, których Spooler nie przenosi do swoich presetów (sterowanie temperaturą komory) albo przenosi dopiero od wersji 0.43 (próg wentylacji dla nawisów, czas warstwy Minimalnego progu wentylatora).
-- Przejrzystsza **Kontrola**: kafelki z ikonami (czas, zużycie, warstwy, szczyt przepływu, proces), licznik uwag na górze, przy każdej uwadze ikona tematu, pierwsze zdanie na wierzchu i reszta pod **Szczegóły**, zmiany jako znaczniki „przed → po”.
-- Przepływ i nawiew w jednej tabeli z paskami: udział czasu, przepływ względem limitu (średnia, p99, linia limitu) i średni nawiew dla każdego rodzaju ruchu; ruchy poniżej 1% czasu zwinięte, w nagłówku szczyt przepływu i średni nawiew. Przepływ do 2% ponad limit presetu liczy się jako „na granicy”, nie „ponad limit” (Orka trzyma limit, a zaokrąglenie podnosi p99).
+**Kontrola przed wydrukiem**
+- Nowy wygląd: kafelki z ikonami (czas, zużycie, warstwy, szczyt przepływu, proces), licznik uwag na górze, ikona tematu przy każdej uwadze, pierwsze zdanie na wierzchu i reszta pod **Szczegóły**, zmiany jako znaczniki „przed → po”.
+- **Przepływ i nawiew według rodzaju ruchu** w jednej tabeli z paskami: udział czasu, przepływ względem limitu (średnia, p99, linia limitu) i średni nawiew z udziałem czasu bez nawiewu. Ruchy poniżej 1% czasu są zwinięte, a w nagłówku widać szczyt przepływu i średni nawiew. Pod tabelą ustawienia wentylatora, z którymi pocięto model.
+- Przepływ do 2% ponad limit presetu liczy się jako „na granicy”, a nie „ponad limit”: Orka trzyma limit, a zaokrąglenie podnosi p99.
+- Kontrola chłodzenia ostrzega **„Nawisy bez dodatkowego nawiewu”**, gdy wysoki próg włączenia wentylacji dla nawisów (np. 95% z presetu bazowego) odcina nawisom nawiew. **Popraw** ustawia 25%, a w razie potrzeby podnosi nawiew na nawisach.
+
+**Chłodzenie**
+- **Próg włączenia wentylacji dla nawisów** w **Materiałach** (kolumna **Nawisy od (%)**): 25% dla ABS, ASA, PC i PA, 50% dla PETG. FilaForge zapisuje go w presecie filamentu.
 - Domyślne chłodzenie PA: wentylator 15–50%, nawisy i mosty 60% (było 0–40% i 40%). Małe detale i nawisy z nylonu nie miękną już w ciepłej komorze.
+
+**Spoolman i Spooler**
+- Przy zapisie do Spoolmana FilaForge oznacza ustawienia, których Spooler nie przenosi do swoich presetów (sterowanie temperaturą komory) albo przenosi dopiero od wersji 0.43 (próg wentylacji dla nawisów, czas warstwy Minimalnego progu wentylatora).
 
 ### English
 
-- **Part fan per kind of move** in the check: the mean fan and the share of time without it for walls, overhangs, bridges and infill, with the fan settings the model was sliced with. Red: moves mostly without the fan the preset asks for.
-- **Overhang fan threshold** in **Materials** (an **Overhangs from (%)** column): 25% for ABS, ASA, PC and PA, 50% for PETG. The cooling check warns **"Overhangs without the overhang fan"** when a high threshold (such as a base preset's 95%) keeps the fan off overhangs, and **Fix** sets 25%.
-- Saving to Spoolman marks the settings Spooler leaves out of its presets (chamber temperature control) or applies only from version 0.43 (overhang fan threshold, the fan min threshold's layer time).
-- A clearer **check**: tiles with icons (time, filament, layers, peak flow, process), a count of findings at the top, a topic icon on every finding, its first sentence up front and the rest under **Details**, changes as "before → after" tags.
-- Flow and part fan in one table with bars: share of time, flow against the limit (mean, p99, the limit line) and mean fan for every kind of move; moves under 1% of the time folded, the peak flow and mean fan in the header. Flow up to 2% over the preset's limit counts as "at the limit", not "above" (OrcaSlicer holds the limit; rounding lifts p99).
+**The pre-flight check**
+- A new look: tiles with icons (time, filament, layers, peak flow, process), a count of findings at the top, a topic icon on every finding, its first sentence up front and the rest under **Details**, changes as "before → after" tags.
+- **Flow and part fan per kind of move** in one table with bars: share of time, flow against the limit (mean, p99, the limit line) and the mean fan with the share of time without it. Moves under 1% of the time are folded, and the header shows the peak flow and mean fan. Below the table: the fan settings the model was sliced with.
+- Flow up to 2% over the preset's limit counts as "at the limit", not "above": OrcaSlicer holds the limit and rounding lifts p99.
+- The cooling check warns **"Overhangs without the overhang fan"** when a high overhang fan threshold (such as a base preset's 95%) keeps the fan off overhangs. **Fix** sets 25% and, where needed, raises the overhang fan.
+
+**Cooling**
+- **Overhang fan threshold** in **Materials** (an **Overhangs from (%)** column): 25% for ABS, ASA, PC and PA, 50% for PETG. FilaForge writes it into the filament preset.
 - Default PA cooling: part fan 15–50%, overhangs and bridges 60% (was 0–40% and 40%), so small nylon details and overhangs don't go soft in a warm chamber.
+
+**Spoolman and Spooler**
+- Saving to Spoolman marks the settings Spooler leaves out of its presets (chamber temperature control) or applies only from version 0.43 (overhang fan threshold, the fan min threshold's layer time).
 
 ## 0.10.0
 

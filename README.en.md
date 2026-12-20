@@ -20,31 +20,24 @@ measurements. Every value shows where it came from and how sure it is.
 
 <p align="center"><img src="docs/filaforge.gif" alt="FilaForge" width="480"></p>
 
-## New in 0.9.7
+## FilaForge 1.0
 
-- **Cooling check** (option): layers too short, too little fan on overhangs and bridges, and too much fan on ABS, ASA,
-  PC and PA, each finding with a one-click fix.
-- **Print journal** (option): log how a print came out, and FilaForge learns from your prints the limits defects
-  showed up from, and warns about them.
-- Switch both on in **Settings → Optional features**. Details in
-  [Optional features](#optional-features-switched-on-in-the-settings).
-- Larger, clearer header buttons.
+The first stable release. The main things the 0.9 series and 1.0 brought:
 
-## New in 0.9.5
-
-- **One table for the whole plate.** The check lists the toolheads or slots in use with the filament, nozzle,
-  usage, spool remaining and the top finding. Select a row to see that filament's details.
-- **Show layers.** Flow and retraction findings show the layer and Z-height ranges where the problem occurs.
-- **Spoolman spools.** Select the spool loaded in each toolhead and slot, and FilaForge compares what's left
-  with what the print needs. After a restart it suggests the last spool and counts it once you confirm.
-- **Shared temperatures with several filaments.** Differences in bed (first and later layers) and chamber
-  temperatures between presets, and, with a saved PEI plate range, a first-layer target outside that range.
-- **Process change preview.** See what will change before saving. **Save and select process** creates an FF
-  process, and **Return to previous process** brings back the one you had.
-- **Compare the last two slices** of the same plate: process, print time, filament used and the highest p99 flow.
+- **The pre-flight check.** After every slice FilaForge reads the G-code and checks it against your measurements,
+  the preset and the spool. Findings are fixed in one click. In 1.0 the window has tiles with icons, a count of
+  findings and short findings with the details folded below.
+- **Flow and part fan per kind of move** in one table with bars: you see at once which moves run at the flow limit
+  and which go without fan.
+- **Cooling that actually works.** FilaForge sets the fan min threshold's layer time and the overhang fan threshold,
+  and the check warns when a preset leaves the fan, or the overhangs, without it.
+- **Options in Settings:** the cooling check (layers too short, overhang fan, too much fan on materials that warp)
+  and the print journal, which learns defect limits from your own prints.
+- **One table for the whole plate**, Spoolman spools for every toolhead and slot, **Show layers**, shared
+  temperatures with several filaments, a process change preview with undo.
 - **Seven interface languages**: Polish, English, German, Czech, Slovak, Ukrainian and French.
 
-The full list of changes since 0.9.1 is in [CHANGELOG.md](CHANGELOG.md).
+The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
 
@@ -213,8 +206,13 @@ top finding. Select a row to see that filament's details. Then FilaForge checks:
 | Different material temperatures | several filaments with different bed or chamber temperatures | pick a shared value |
 
 - **Show layers** on flow and retraction findings expands the layer and Z-height ranges.
-- **The flow table** shows mean, p95 and p99 for every kind of move. Red: above the filament's limit, orange:
-  from 90% of it, blue: moves held back by a preset limit lower than your measurement.
+- **Flow and part fan per kind of move**: for every kind of move a bar for its share of the time, a flow bar (mean,
+  a p99 tick, a dashed limit line) and a mean fan bar. Red: above the filament's limit, orange: from 90% of it,
+  blue: moves held back by a preset limit lower than your measurement. The fan is red or orange when a move runs
+  mostly without the fan the preset asks for. Moves under 1% of the time are folded. Flow up to 2% over the preset's
+  limit counts as "at the limit".
+- **The part fan barely runs** (always): the fan min threshold's layer time is not longer than the max threshold's,
+  so OrcaSlicer runs the fan only on very short layers. **Fix** sets 60 s.
 - **The spool.** Pick the spool loaded in a toolhead or slot from Spoolman. FilaForge remembers it per printer,
   toolhead and slot and suggests it again after a restart, for you to confirm. Without a selected spool the
   remaining weight is unknown: FilaForge doesn't guess which spool is loaded.
@@ -239,6 +237,8 @@ Both are off by default. Switch them on in **Settings**, under **Optional featur
   - **Too little fan on overhangs**: overhangs and bridges below 80% fan (PLA) or 40% (PETG, TPU). **Fix** sets the
     overhang and bridge fan.
   - **Too much fan**: ABS, ASA, PC and PA printed at over 50% fan on average. **Fix** caps the fan at 50%.
+  - **Overhangs without the overhang fan**: a high overhang fan threshold (such as 95%) keeps the fan off overhangs.
+    **Fix** sets 25%.
 - **Print journal.** Below the findings you log how a print came out: **Good** or a defect from the list. The entry
   keeps numbers from the G-code: p99 flow, mean retractions per layer and the share of layers too short. Once a printer
   and material have at least 5 entries, at least two with the same defect, FilaForge looks for the value from which
