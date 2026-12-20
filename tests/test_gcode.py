@@ -322,3 +322,35 @@ class FanThresholdTests(unittest.TestCase):
             self.assertNotIn("fan_threshold", [f["code"] for f in preflight.check(r, {"cls": "PA"})["findings"]])
         r = gcode.parse(fan_gcode(fan_s=128, config=cfg))
         self.assertNotIn("fan_threshold", [f["code"] for f in preflight.check(r, {"cls": "PA"})["findings"]])
+
+
+class FanTableTests(unittest.TestCase):
+    def test_fan_per_role_from_the_first_fan_layer(self):
+        cfg = {"close_fan_the_first_x_layers": "1", "fan_max_speed": "50"}
+        report = preflight.check(gcode.parse(fan_gcode(fan_s=128, config=cfg)), {"cls": "PLA"})
+        wall = report["fan_roles"]["outer_wall"]
+        self.assertAlmostEqual(wall["fan"], 50.2, places=1)
+        self.assertEqual(wall["off"], 0.0)
+        self.assertEqual(report["fan_settings"]["fan_max_speed"], "50")
+        off = preflight.check(gcode.parse(fan_gcode(fan_s=0, config=cfg)), {"cls": "PLA"})["fan_roles"]["outer_wall"]
+        self.assertEqual((off["fan"], off["off"]), (0.0, 1.0))
+
+    def test_overhang_threshold(self):
+        cfg = {"overhang_fan_threshold": "95%", "overhang_fan_speed": "60", "enable_overhang_bridge_fan": "1",
+               "close_fan_the_first_x_layers": "1"}
+        r = gcode.parse(fan_gcode(fan_s=51, role="Overhang wall", speed=5.0, config=cfg))
+        found = {f["code"]: f for f in preflight.check(r, {"cls": "PA", "cooling": True})["findings"]}
+        self.assertEqual(found["overhang_threshold"]["changes"], [{"target": "filament", "key": "overhang_fan_threshold",
+                                                                   "before": "95%", "after": "25%"}])
+        self.assertEqual(found["overhang_threshold"]["vars"]["fan"], "20")
+        # the overhangs get the bridge fan, or the threshold is already low: nothing
+        full = gcode.parse(fan_gcode(fan_s=153, role="Overhang wall", speed=5.0, config=cfg))
+        low = gcode.parse(fan_gcode(fan_s=51, role="Overhang wall", speed=5.0, config=dict(cfg, overhang_fan_threshold="25%")))
+        # too little overhang fan on PLA as well: one finding with both fixes
+        weak = gcode.parse(fan_gcode(fan_s=51, role="Overhang wall", speed=5.0, config=dict(cfg, overhang_fan_speed="30")))
+        found = {f["code"]: f for f in preflight.check(weak, {"cls": "PLA", "cooling": True})["findings"]}
+        self.assertNotIn("bridge_fan_low", found)
+        self.assertEqual([c["key"] for c in found["overhang_threshold"]["changes"]],
+                         ["overhang_fan_threshold", "overhang_fan_speed"])
+        for res in (full, low):
+            self.assertNotIn("overhang_threshold", [f["code"] for f in preflight.check(res, {"cls": "PA", "cooling": True})["findings"]])

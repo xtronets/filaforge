@@ -557,7 +557,19 @@
     "pf_fan_threshold": "Der Bauteillüfter läuft kaum",
     "pfw_fan_threshold": "Die minimale Lüfterschwelle hat eine Schichtzeit von {fan_time} s, die maximale {slow} s. OrcaSlicer schaltet den Lüfter nur bei Schichten unter {fan_time} s ein, daher laufen {off}% des Drucks ohne Lüfter, trotz der eingestellten Drehzahlen. Die Zeit der minimalen Schwelle muss länger sein als die der maximalen.",
     "hf_fan_time": "Lüfter bis (s)",
-    "hh_fan_time": "Schichtzeit der minimalen Lüfterschwelle: der Lüfter läuft nur bei kürzeren Schichten. Muss länger sein als die min. Schichtzeit"
+    "hh_fan_time": "Schichtzeit der minimalen Lüfterschwelle: der Lüfter läuft nur bei kürzeren Schichten. Muss länger sein als die min. Schichtzeit",
+    "pf_overhang_threshold": "Überhänge ohne Überhanglüfter",
+    "pfw_overhang_threshold": "Überhänge ({seconds} s Druck) laufen im Mittel mit {fan}% Lüfter statt {want}%. Die Überhang-Lüfterschwelle ist {threshold}%, daher bekommen nur fast waagerechte Überhänge den Überhanglüfter. Bei 25% bekommt ihn jeder deutliche Überhang.",
+    "pf_fan": "Bauteillüfter je Bewegungsart (%)",
+    "pf_fan_mean": "Mittlerer Lüfter",
+    "pf_fan_off": "Ohne Lüfter",
+    "pf_fan_speeds": "Lüfter {min}–{max}%",
+    "pf_fan_times": "minimale Schwelle bis {min} s, maximale {max} s",
+    "pf_fan_overhang": "Überhänge {fan}% ab {from}",
+    "pf_fan_first": "erste Schichten ohne Lüfter: {n}",
+    "pf_fan_legend": "Ohne die lüfterfreien ersten Schichten. <span class=\"over\">Rot</span>: Bewegungen meist ohne Lüfter, <span class=\"near\">Orange</span>: zur Hälfte ohne, obwohl das Preset Lüfter vorsieht.",
+    "hf_overhang_threshold": "Überhänge ab (%)",
+    "hh_overhang_threshold": "Überhang-Lüfterschwelle: Überhänge ab dieser Neigung bekommen den Brückenlüfter (OrcaSlicer: 0, 10, 25, 50, 75, 95%)"
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",
@@ -652,6 +664,7 @@
     "seam_slope_type": "Naht und Materialpickel",
     "slow_down_min_speed": "Min. Geschwindigkeit beim Verlangsamen",
     "slow_down_for_layer_cooling": "Verlangsamen für Schichtkühlung",
-    "fan_cooling_layer_time": "Minimale Lüfterschwelle – Schichtzeit"
+    "fan_cooling_layer_time": "Minimale Lüfterschwelle – Schichtzeit",
+    "overhang_fan_threshold": "Überhang-Lüfterschwelle"
   }
 }

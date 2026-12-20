@@ -193,6 +193,9 @@ def cooling(result, extruder, cls):
                                  "z": _f(shortest.z or 0, 2)}, changes, layers=short))
     skip = int(result.number("close_fan_the_first_x_layers", extruder) or 1)
     cooled = [lay for lay in layers if lay.index >= skip]
+    # a threshold that keeps the overhang fan off explains too little fan on overhangs: one finding, both fixes
+    threshold = overhang_threshold(result, extruder, cooled) if cooled else []
+    out.extend(threshold)
     need = BRIDGE_FAN.get(cls)
     if need and cooled:
         seconds, mean = _fan_over(cooled, extruder, BRIDGE_ROLES)
@@ -207,9 +210,12 @@ def cooling(result, extruder, cls):
                                 "before": _f(preset) if preset is not None else "", "after": str(need[1])})
             weak = [lay for lay in cooled if lay.fan(extruder, BRIDGE_ROLES)[0] > 0
                     and lay.fan(extruder, BRIDGE_ROLES)[1] < need[0]]
-            out.append(_finding("bridge_fan_low", "warn", {"fan": _f(mean, 0), "need": str(need[0]),
-                                                           "seconds": _f(seconds, 0), "cls": cls}, changes,
-                                layers=weak))
+            if threshold:
+                threshold[0]["changes"].extend(changes)
+            else:
+                out.append(_finding("bridge_fan_low", "warn", {"fan": _f(mean, 0), "need": str(need[0]),
+                                                               "seconds": _f(seconds, 0), "cls": cls}, changes,
+                                    layers=weak))
     if cls in WARPING and cooled:
         seconds, mean = _fan_over(cooled, extruder)
         if seconds and mean > WARPING_FAN:
@@ -247,6 +253,53 @@ def fan_threshold(result, extruder):
     return [_finding("fan_threshold", "warn", {"fan_time": _f(fan_time), "slow": _f(slow), "off": _f(share * 100, 0)},
                      [{"target": "filament", "key": "fan_cooling_layer_time", "before": _f(fan_time),
                        "after": str(after)}])]
+
+
+def fan_roles(result, extruder):
+    """{role: {seconds, fan (mean %), off (share of the time at 0 %)}} of the checked extruder's extruding moves, from
+    the layer the part fan may run on (close_fan_the_first_x_layers), for the fan table of the check."""
+    skip = int(result.number("close_fan_the_first_x_layers", extruder) or 0)
+    cells = {}
+    for lay in _printing_layers(result, extruder):
+        if lay.index < skip:
+            continue
+        for (tool, role), (sec, weighted) in lay.tool_fan.items():
+            if tool != extruder or not sec:
+                continue
+            cell = cells.setdefault(role, [0.0, 0.0, 0.0])
+            cell[0] += sec
+            cell[1] += weighted
+            if weighted <= 0:
+                cell[2] += sec
+    return {role: {"seconds": round(sec, 1), "fan": round(weighted / sec, 1), "off": round(off / sec, 3)}
+            for role, (sec, weighted, off) in cells.items() if sec and role in FLOW_ROLES}
+
+
+def fan_settings(result, extruder):
+    """The cooling settings the G-code was sliced with, for the line under the fan table."""
+    out = {}
+    for key in ("fan_min_speed", "fan_max_speed", "fan_cooling_layer_time", "slow_down_layer_time",
+                "overhang_fan_speed", "overhang_fan_threshold", "close_fan_the_first_x_layers"):
+        value = result.setting(key, extruder)
+        if value not in (None, ""):
+            out[key] = str(value).strip().strip('"')
+    return out
+
+
+def overhang_threshold(result, extruder, layers):
+    """Overhangs printed with less than the bridge fan, because the threshold lets only the steepest ones have it."""
+    threshold = result.number("overhang_fan_threshold", extruder)
+    want = result.number("overhang_fan_speed", extruder)
+    if threshold is None or threshold <= 50 or not want or not _on(result.setting("enable_overhang_bridge_fan", extruder) or "1"):
+        return []
+    seconds, mean = _fan_over(layers, extruder, ("overhang",))
+    if seconds < BRIDGE_SECONDS or mean >= want - 5:
+        return []
+    weak = [lay for lay in layers if lay.fan(extruder, ("overhang",))[0] > 0 and lay.fan(extruder, ("overhang",))[1] < want - 5]
+    return [_finding("overhang_threshold", "warn", {"threshold": _f(threshold, 0), "fan": _f(mean, 0),
+                                                    "want": _f(want, 0), "seconds": _f(seconds, 0)},
+                     [{"target": "filament", "key": "overhang_fan_threshold", "before": "%d%%" % threshold,
+                       "after": "25%"}], layers=weak)]
 
 
 def metrics(result, extruder):
@@ -389,4 +442,5 @@ def check(result, ctx):
     out.sort(key=lambda f: order[f["level"]])
     return {"findings": out, "time": total, "filament_g": total_grams, "filament_mm": mm, "peak_flow": round(peak, 2),
             "preset_mvs": preset_mvs, "measured_mvs": measured, "measured": mine, "layers": len(result.layers),
-            "roles": {r: roles[r].as_dict() for r in FLOW_ROLES if r in roles}}
+            "roles": {r: roles[r].as_dict() for r in FLOW_ROLES if r in roles},
+            "fan_roles": fan_roles(result, extruder), "fan_settings": fan_settings(result, extruder)}

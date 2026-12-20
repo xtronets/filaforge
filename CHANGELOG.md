@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Polski
+
+- **Nawiew według rodzaju ruchu** w Kontroli: średni nawiew i udział czasu bez nawiewu dla ścian, nawisów, mostów i wypełnienia, z ustawieniami wentylatora, z którymi pocięto model. Na czerwono ruchy w większości bez nawiewu, choć preset go przewiduje.
+- **Próg włączenia wentylacji dla nawisów** w **Materiałach** (kolumna **Nawisy od (%)**): 25% dla ABS, ASA, PC i PA, 50% dla PETG. Kontrola chłodzenia ostrzega **„Nawisy bez dodatkowego nawiewu”**, gdy wysoki próg (np. 95% z presetu bazowego) odcina nawisom nawiew, a **Popraw** ustawia 25%.
+- Domyślne chłodzenie PA: wentylator 15–50%, nawisy i mosty 60% (było 0–40% i 40%). Małe detale i nawisy z nylonu nie miękną już w ciepłej komorze.
+
+### English
+
+- **Part fan per kind of move** in the check: the mean fan and the share of time without it for walls, overhangs, bridges and infill, with the fan settings the model was sliced with. Red: moves mostly without the fan the preset asks for.
+- **Overhang fan threshold** in **Materials** (an **Overhangs from (%)** column): 25% for ABS, ASA, PC and PA, 50% for PETG. The cooling check warns **"Overhangs without the overhang fan"** when a high threshold (such as a base preset's 95%) keeps the fan off overhangs, and **Fix** sets 25%.
+- Default PA cooling: part fan 15–50%, overhangs and bridges 60% (was 0–40% and 40%), so small nylon details and overhangs don't go soft in a warm chamber.
+
 ## 0.10.0
 
 ### Polski

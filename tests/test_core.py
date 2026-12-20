@@ -829,6 +829,13 @@ class CoolingTests(unittest.TestCase):
         rows = {r["orca_key"]: r for r in merge.orca_settings(merge.merge(obs), {"fan_cooling_layer_time": "4"})}
         self.assertEqual(rows["fan_cooling_layer_time"]["value"], "60")
         self.assertTrue(rows["fan_cooling_layer_time"]["apply"])
+        self.assertEqual(rows["overhang_fan_threshold"]["value"], "25%")
+        pa = habits.table()["PA"]
+        self.assertEqual((pa["fan_min"], pa["fan_max"], pa["bridge_fan"]), (15, 50, 60))
+        self.assertEqual(merge.threshold_step(30), 25)
+        self.assertEqual(merge.threshold_step(95), 95)
+        same = {r["orca_key"]: r for r in merge.orca_settings(merge.merge(obs), {"overhang_fan_threshold": "25%"})}
+        self.assertFalse(same["overhang_fan_threshold"]["apply"])
         for cls, row in habits.table().items():
             if "fan_time" in row:
                 self.assertGreater(row["fan_time"], row["layer_time"], cls)

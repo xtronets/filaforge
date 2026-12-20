@@ -41,7 +41,7 @@ HABIT_WEIGHT = 0.3
 
 
 HABIT_KEYS = (("fan_min", "fan_min"), ("fan_max", "fan_max"), ("bridge_fan", "bridge_fan"),
-              ("full_fan_layer", "full_fan_layer"), ("layer_time", "layer_time"), ("fan_time", "fan_time"), ("aux_fan", "aux_fan"),
+              ("full_fan_layer", "full_fan_layer"), ("layer_time", "layer_time"), ("fan_time", "fan_time"), ("overhang_threshold", "overhang_threshold"), ("aux_fan", "aux_fan"),
               ("fan_off_layers", "fan_off_layers"), ("chamber", "chamber_temp"))
 
 

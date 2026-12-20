@@ -81,6 +81,7 @@ KEYS = {
     "full_fan_layer": ("", "layer from which the part fan runs at full speed"),
     "layer_time": ("s", "shortest layer time before slowing down"),
     "fan_time": ("s", "layer time below which the part fan runs"),
+    "overhang_threshold": ("%", "overhangs from this much get the bridge fan"),
     "aux_fan": ("%", "auxiliary fan speed"),
     "vitrification": ("°C", "softening temperature (Vicat / HDT)"),
     "retraction_length": ("mm", "retraction length"),

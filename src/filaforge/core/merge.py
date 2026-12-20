@@ -10,7 +10,7 @@ from .model import BASELINE, DECLARED, ESTIMATED, KIND_RANK, PRESET, TESTED, Obs
 from .text import round_to
 
 TOLERANCE = {"nozzle_temp": 5, "bed_temp": 5, "density": 0.03, "fan_min": 10, "fan_max": 10, "vitrification": 5,
-             "bridge_fan": 10, "fan_off_layers": 0, "full_fan_layer": 0, "layer_time": 2, "fan_time": 10, "aux_fan": 10,
+             "bridge_fan": 10, "fan_off_layers": 0, "full_fan_layer": 0, "layer_time": 2, "fan_time": 10, "overhang_threshold": 0, "aux_fan": 10,
              "chamber_temp": 5, "retraction_length": 0.3, "retraction_speed": 10, "flow_ratio": 0.03,
              "pressure_advance": 0.01, "dry_temp": 5, "dry_time": 2, "print_speed_max": 30}
 REL_TOLERANCE = {"max_volumetric_speed": 0.2}
@@ -208,6 +208,7 @@ ORCA_MAP = (
     ("chamber_temperature", "chamber_temp", True),
     ("activate_chamber_temp_control", "chamber_temp", True),
     ("overhang_fan_speed", "bridge_fan", True),
+    ("overhang_fan_threshold", "overhang_threshold", True),
     ("close_fan_the_first_x_layers", "fan_off_layers", True),
     ("full_fan_speed_layer", "full_fan_layer", True),
     ("slow_down_layer_time", "layer_time", True),
@@ -221,6 +222,14 @@ ORCA_MAP = (
 )
 # keys only a tested value or a preset made for this filament may set: a generic or estimated one says nothing
 TUNED_ONLY = {"flow_ratio", "pressure_advance", "retraction_length", "retraction_speed"}
+
+
+THRESHOLD_STEPS = (0, 10, 25, 50, 75, 95)     # the values OrcaSlicer's overhang fan threshold offers
+
+
+def threshold_step(value):
+    """The OrcaSlicer step nearest value, not above it (a lower threshold gives more fan, not less)."""
+    return max([s for s in THRESHOLD_STEPS if s <= float(value)] or [0])
 
 
 def _fmt(value):
@@ -270,6 +279,8 @@ def orca_settings(picks, base_config=None, chamber_control=False):
             value = 1
             note = "the printer heats its chamber"
         text = _fmt(value)
+        if orca_key == "overhang_fan_threshold":
+            text = "%d%%" % threshold_step(value)
         base_text = str(base_config.get(orca_key, "")).split(",")[0].strip().strip('"')
         try:
             same = abs(float(base_text) - float(text)) < 1e-6

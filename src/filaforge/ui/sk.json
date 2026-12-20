@@ -557,7 +557,19 @@
     "pf_fan_threshold": "Ventilátor takmer nebeží",
     "pfw_fan_threshold": "Minimálny prah ventilátora má čas vrstvy {fan_time} s a maximálny {slow} s. OrcaSlicer zapína ventilátor len pri vrstvách kratších než {fan_time} s, takže {off}% tlače ide bez ofuku, hoci sú rýchlosti nastavené. Čas minimálneho prahu musí byť dlhší než maximálneho.",
     "hf_fan_time": "Ventilátor do (s)",
-    "hh_fan_time": "Čas vrstvy minimálneho prahu ventilátora: ventilátor beží len pri kratších vrstvách. Musí byť dlhší než min. čas vrstvy"
+    "hh_fan_time": "Čas vrstvy minimálneho prahu ventilátora: ventilátor beží len pri kratších vrstvách. Musí byť dlhší než min. čas vrstvy",
+    "pf_overhang_threshold": "Previsy bez ventilátora pre previsy",
+    "pfw_overhang_threshold": "Previsy ({seconds} s tlače) idú priemerne pri {fan}% ventilátora namiesto {want}%. Prah ventilátora pre previsy je {threshold}%, takže ofuk dostávajú len takmer vodorovné previsy. Pri 25% ho dostane každý zreteľný previs.",
+    "pf_fan": "Ventilátor podľa druhu pohybu (%)",
+    "pf_fan_mean": "Priemerný ofuk",
+    "pf_fan_off": "Bez ofuku",
+    "pf_fan_speeds": "Ventilátor {min}–{max}%",
+    "pf_fan_times": "minimálny prah do {min} s, maximálny {max} s",
+    "pf_fan_overhang": "previsy {fan}% od {from}",
+    "pf_fan_first": "prvé vrstvy bez ofuku: {n}",
+    "pf_fan_legend": "Bez prvých vrstiev bez ofuku. <span class=\"over\">Červeno</span> pohyby väčšinou bez ofuku, <span class=\"near\">oranžovo</span> z polovice, hoci preset ofuk predpokladá.",
+    "hf_overhang_threshold": "Previsy od (%)",
+    "hh_overhang_threshold": "Prah ventilátora pre previsy: previsy od tohto sklonu dostávajú ofuk mostov (OrcaSlicer: 0, 10, 25, 50, 75, 95%)"
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",
@@ -652,6 +664,7 @@
     "seam_slope_type": "Šev a výstupky",
     "slow_down_min_speed": "Min. rýchlosť pri spomalení",
     "slow_down_for_layer_cooling": "Spomalenie pre chladenie vrstvy",
-    "fan_cooling_layer_time": "Minimálny prah ventilátora – čas vrstvy"
+    "fan_cooling_layer_time": "Minimálny prah ventilátora – čas vrstvy",
+    "overhang_fan_threshold": "Prah ventilátora pre previsy"
   }
 }

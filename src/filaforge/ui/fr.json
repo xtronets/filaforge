@@ -557,7 +557,19 @@
     "pf_fan_threshold": "Le ventilateur ne tourne presque pas",
     "pfw_fan_threshold": "Le seuil minimal du ventilateur a un temps de couche de {fan_time} s et le seuil maximal {slow} s. OrcaSlicer n’allume le ventilateur que sur les couches de moins de {fan_time} s, donc {off}% de l’impression se fait sans ventilation malgré les vitesses réglées. Le temps du seuil minimal doit être plus long que celui du seuil maximal.",
     "hf_fan_time": "Ventilateur jusqu’à (s)",
-    "hh_fan_time": "Temps de couche du seuil minimal du ventilateur : il ne tourne que sur les couches plus courtes. Doit être plus long que le temps de couche min."
+    "hh_fan_time": "Temps de couche du seuil minimal du ventilateur : il ne tourne que sur les couches plus courtes. Doit être plus long que le temps de couche min.",
+    "pf_overhang_threshold": "Surplombs sans ventilation de surplomb",
+    "pfw_overhang_threshold": "Les surplombs ({seconds} s d’impression) passent en moyenne à {fan}% de ventilation au lieu de {want}%. Le seuil de ventilation des surplombs est de {threshold}%, donc seuls les surplombs presque horizontaux la reçoivent. À 25%, chaque surplomb net la reçoit.",
+    "pf_fan": "Ventilation par type de mouvement (%)",
+    "pf_fan_mean": "Ventilation moyenne",
+    "pf_fan_off": "Sans ventilation",
+    "pf_fan_speeds": "Ventilateur {min}–{max}%",
+    "pf_fan_times": "seuil minimal jusqu’à {min} s, maximal {max} s",
+    "pf_fan_overhang": "surplombs {fan}% dès {from}",
+    "pf_fan_first": "premières couches sans ventilation : {n}",
+    "pf_fan_legend": "Sans les premières couches non ventilées. <span class=\"over\">En rouge</span> : mouvements surtout sans ventilation, <span class=\"near\">en orange</span> : à moitié, bien que le préréglage prévoie de la ventilation.",
+    "hf_overhang_threshold": "Surplombs dès (%)",
+    "hh_overhang_threshold": "Seuil de ventilation des surplombs : les surplombs à partir de cette pente reçoivent la ventilation des ponts (OrcaSlicer : 0, 10, 25, 50, 75, 95%)"
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",
@@ -652,6 +664,7 @@
     "seam_slope_type": "Couture et bosses",
     "slow_down_min_speed": "Vitesse min. lors du ralentissement",
     "slow_down_for_layer_cooling": "Ralentir pour refroidir la couche",
-    "fan_cooling_layer_time": "Seuil minimal du ventilateur – temps de couche"
+    "fan_cooling_layer_time": "Seuil minimal du ventilateur – temps de couche",
+    "overhang_fan_threshold": "Seuil de ventilation des surplombs"
   }
 }

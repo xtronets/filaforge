@@ -33,6 +33,7 @@ READ = {
     "full_fan_speed_layer": ("full_fan_layer", "first"),
     "slow_down_layer_time": ("layer_time", "first"),
     "fan_cooling_layer_time": ("fan_time", "first"),
+    "overhang_fan_threshold": ("overhang_threshold", "first"),
     "additional_cooling_fan_speed": ("aux_fan", "first"),
     "filament_retraction_length": ("retraction_length", "first"),
     "filament_retraction_speed": ("retraction_speed", "first"),

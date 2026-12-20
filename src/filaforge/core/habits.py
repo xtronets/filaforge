@@ -27,6 +27,7 @@ FIELDS = {
     "fan_min": ("int", 0, 100),             # % part fan at its lowest (long layers)
     "fan_max": ("int", 0, 100),             # % part fan at its highest (short layers)
     "bridge_fan": ("int", 0, 100),          # % part fan on bridges and overhangs
+    "overhang_threshold": ("int", 0, 95),   # %, overhangs from this much get the bridge fan (OrcaSlicer: 0/10/25/50/75/95)
     "full_fan_layer": ("int", 1, 10),       # the layer from which the part fan runs at full speed
     "layer_time": ("int", 0, 60),           # s, a shorter layer slows down and gets the highest fan
     "fan_time": ("int", 1, 300),            # s, the part fan runs (from fan_min up) on layers shorter than this
@@ -46,16 +47,21 @@ DEFAULTS = {
     "SILK": {"outer": 0.6, "inner": 0.85, "top": 0.7, "outer_accel": 0.7, "bridge_fan": 100, **_PLA_FANS},
     # PETG sags less and strings less with slower bridges and a gentler fan; PLA wants the opposite
     "PETG": {"outer": 0.7, "inner": 0.85, "top": 0.75, "infill": 0.85, "bridge": 0.8, "bridge_fan": 60,
+             "overhang_threshold": 50,
              "fan_min": 30, "fan_max": 60, "full_fan_layer": 3, "layer_time": 10, "fan_time": 60, "aux_fan": 20},
     # warping materials: little fan, none from the side, so the layers stay warm enough to bond
-    "ABS": {"outer": 0.85, "top": 0.85, "bridge_fan": 50, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
+    # overhangs from 25% get the bridge fan: at OrcaSlicer's 95% a Benchy's bow on these got none and curled up
+    "ABS": {"outer": 0.85, "top": 0.85, "bridge_fan": 50, "overhang_threshold": 25, "fan_off_layers": 3, "chamber": 45,
+            "enclosure": True,
             "fan_min": 10, "fan_max": 30, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
-    "ASA": {"outer": 0.85, "top": 0.85, "bridge_fan": 50, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
+    "ASA": {"outer": 0.85, "top": 0.85, "bridge_fan": 50, "overhang_threshold": 25, "fan_off_layers": 3, "chamber": 45,
+            "enclosure": True,
             "fan_min": 10, "fan_max": 35, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
-    "PC": {"all": 0.7, "bridge_fan": 40, "fan_off_layers": 4, "chamber": 55, "enclosure": True,
+    "PC": {"all": 0.7, "bridge_fan": 40, "overhang_threshold": 25, "fan_off_layers": 4, "chamber": 55, "enclosure": True,
            "fan_min": 0, "fan_max": 30, "full_fan_layer": 5, "layer_time": 15, "fan_time": 60, "aux_fan": 0},
-    "PA": {"all": 0.7, "bridge_fan": 40, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
-           "fan_min": 0, "fan_max": 40, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
+    # PA: some fan on every layer keeps small details and overhangs from sagging in a warm chamber
+    "PA": {"all": 0.7, "bridge_fan": 60, "overhang_threshold": 25, "fan_off_layers": 3, "chamber": 45, "enclosure": True,
+           "fan_min": 15, "fan_max": 50, "full_fan_layer": 4, "layer_time": 12, "fan_time": 60, "aux_fan": 0},
     "CF": {"outer": 0.8, "top": 0.8},
     "TPU": {"all": 0.3, "accel": 0.5, "fan_min": 100, "fan_max": 100, "full_fan_layer": 3, "layer_time": 8, "fan_time": 100},
 }
