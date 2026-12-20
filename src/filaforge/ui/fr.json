@@ -571,7 +571,13 @@
     "hf_overhang_threshold": "Surplombs dès (%)",
     "hh_overhang_threshold": "Seuil de ventilation des surplombs : les surplombs à partir de cette pente reçoivent la ventilation des ponts (OrcaSlicer : 0, 10, 25, 50, 75, 95%)",
     "sp_spooler_no": "Spooler ne l’applique pas ; seul le préréglage FF l’a",
-    "sp_spooler_043": "Spooler l’applique depuis la version 0.43"
+    "sp_spooler_043": "Spooler l’applique depuis la version 0.43",
+    "pf_about": "Comment fonctionne le contrôle",
+    "pf_more": "Détails",
+    "pf_count_stop": "Critiques : {n}",
+    "pf_count_warn": "Avertissements : {n}",
+    "pf_count_info": "Infos : {n}",
+    "pf_count_ok": "Aucune remarque"
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",

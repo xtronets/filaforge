@@ -571,7 +571,13 @@
     "hf_overhang_threshold": "Previsy od (%)",
     "hh_overhang_threshold": "Prah ventilátora pre previsy: previsy od tohto sklonu dostávajú ofuk mostov (OrcaSlicer: 0, 10, 25, 50, 75, 95%)",
     "sp_spooler_no": "Spooler toto nepreberá, má to len preset FF",
-    "sp_spooler_043": "Spooler preberá od verzie 0.43"
+    "sp_spooler_043": "Spooler preberá od verzie 0.43",
+    "pf_about": "Ako kontrola funguje",
+    "pf_more": "Podrobnosti",
+    "pf_count_stop": "Kritické: {n}",
+    "pf_count_warn": "Varovania: {n}",
+    "pf_count_info": "Informácie: {n}",
+    "pf_count_ok": "Bez nálezov"
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",

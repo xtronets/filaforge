@@ -182,8 +182,54 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
          background: var(--estimated); color: #fff; line-height: 18px; text-align: center; }
 .count.error { background: var(--bad); }
 #dlg-review, #dlg-history, #dlg-preflight { width: min(860px, 94vw); }
-.pf-head { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; margin: 8px 0 10px; color: var(--muted); }
-.pf-head b { color: var(--fg, inherit); font-weight: 650; }
+.pf-head { margin: 2px 0 10px; }
+.pf-file { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; margin-bottom: 8px; }
+.pf-file .ico { width: 18px; height: 18px; flex: none; }
+.pf-file .at { margin-left: auto; font-weight: 400; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-stats .pf-stat { flex: 1 1 120px; }
+.pf-stats .pf-stat.wide { flex: 2 1 170px; }
+.pf-stat { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+           background: var(--panel); min-width: 0; }
+.pf-stat .ico { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; flex: none; border-radius: 8px;
+                background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.pf-stat .v { font-size: 14px; font-weight: 700; line-height: 1.15; }
+.pf-stat.wide .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-stat .l { font-size: 11px; color: var(--muted); }
+.pf-stat > div { min-width: 0; }
+.pf-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.pf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: 12px; font-weight: 650;
+           border: 1px solid var(--border); }
+.pf-chip .ico { width: 16px; height: 16px; }
+.pf-chip.stop { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.pf-chip.warn { color: var(--estimated); border-color: color-mix(in srgb, var(--estimated) 45%, var(--border)); }
+.pf-chip.info { color: var(--declared); border-color: color-mix(in srgb, var(--declared) 45%, var(--border)); }
+.pf-chip.ok { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.pf-chip .ico, .pf-stat .ico, .pf-file .ico, .pf-badge .ico { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.pf-stat .ico { stroke: var(--accent); }
+.cause.pf { grid-template-columns: auto 1fr auto; padding: 11px 12px; gap: 4px 12px; }
+.cause.pf .pf-badge { grid-column: 1; grid-row: 1 / span 3; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+                      color: var(--declared); background: color-mix(in srgb, var(--declared) 14%, transparent); }
+.cause.pf.lv-warn .pf-badge { color: var(--estimated); background: color-mix(in srgb, var(--estimated) 16%, transparent); }
+.cause.pf.lv-stop .pf-badge { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.cause.pf .pf-badge .ico { width: 20px; height: 20px; }
+.cause.pf .name, .cause.pf .why { grid-column: 2; }
+.cause.pf .go { grid-column: 3; }
+.cause.pf .lead { font-size: 12.5px; }
+.cause.pf .more { margin-top: 4px; }
+.cause.pf .more > summary { font-size: 11.5px; color: var(--muted); cursor: pointer; }
+.cause.pf .more .note { margin-top: 4px; }
+.kind.lv { display: inline-flex; align-items: center; gap: 4px; }
+.kind.lv-stop { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.kind.lv-warn { background: color-mix(in srgb, var(--estimated) 18%, transparent); color: var(--estimated); }
+.kind.lv-info { background: color-mix(in srgb, var(--declared) 16%, transparent); color: var(--declared); }
+.pf-changes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.pf-change { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 9px; border-radius: 7px; font-size: 11.5px;
+             background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.pf-change .from { color: var(--muted); text-decoration: line-through; font-family: var(--mono); }
+.pf-change .to { font-weight: 700; font-family: var(--mono); color: var(--accent); }
+.pf-about { margin: 8px 0; }
+.pf-about > summary, #pf-flow-box > summary, #pf-fan-box > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
 .cause.lv-stop { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }
 .cause.lv-warn { border-color: var(--estimated); box-shadow: inset 3px 0 0 var(--estimated); }
 .pf-ok { padding: 14px; border: 1px dashed var(--border); border-radius: 9px; font-size: 12.5px; text-align: center; }
@@ -464,8 +510,8 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 <dialog id="dlg-preflight">
   <div class="head" data-t="pf_title"></div>
   <div class="body">
-    <div class="note" data-t="pf_note"></div>
     <div id="pf-head" class="pf-head"></div>
+    <div id="pf-summary" class="pf-summary"></div>
     <div id="pf-overview" class="pf-overview" hidden><table class="pf-flow"></table></div>
     <div id="pf-shared" hidden></div>
     <p id="pf-spool-unknown" class="note" data-t="pf_spool_unknown" hidden></p>
@@ -493,6 +539,7 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
     <div id="pf-journal" class="pf-journal" hidden></div>
     <details id="pf-flow-box" hidden><summary data-t="pf_flow"></summary><table class="pf-flow" id="pf-flow"></table><div class="pf-legend" id="pf-legend"></div></details>
     <details id="pf-fan-box" hidden><summary data-t="pf_fan"></summary><table class="pf-flow" id="pf-fan"></table><div class="pf-legend" id="pf-fan-legend"></div></details>
+    <details class="pf-about"><summary data-t="pf_about"></summary><div class="note" data-t="pf_note"></div></details>
   </div>
   <div class="foot"><button class="secondary" id="btn-pf-again" data-t="pf_again" style="margin-right:auto"></button><button id="btn-pf-undo" class="secondary" data-t="pf_undo" hidden></button><button class="secondary" data-close data-t="close"></button></div>
 </dialog>
@@ -565,6 +612,12 @@ const T = {
     pf_fan_legend: "Bez pierwszych warstw bez nawiewu. <span class=\"over\">Na czerwono</span> ruchy w większości bez nawiewu, <span class=\"near\">na pomarańczowo</span> w połowie, choć preset przewiduje nawiew.",
     sp_spooler_no: "Spooler tego nie przejmuje, jest tylko w presecie FF",
     sp_spooler_043: "Spooler przejmuje od wersji 0.43",
+    pf_about: "Jak działa kontrola?",
+    pf_more: "Szczegóły",
+    pf_count_stop: "Krytyczne: {n}",
+    pf_count_warn: "Ostrzeżenia: {n}",
+    pf_count_info: "Informacje: {n}",
+    pf_count_ok: "Bez uwag",
     pf_short_layers: "Za krótkie warstwy",
     pfw_short_layers: "{n} warstw drukuje się krócej niż {min_time} s (najkrótsza {shortest} s, Z {z} mm). Orka nie mogła ich bardziej zwolnić, więc nie zdążą ostygnąć i mogą się deformować. Pomoże niższa minimalna prędkość albo kilka sztuk naraz na płycie.",
     pf_bridge_fan_low: "Za słaby nawiew na nawisach",
@@ -952,6 +1005,12 @@ const T = {
     pf_fan_legend: "Not counting the fan-free first layers. <span class=\"over\">Red</span>: moves mostly without fan, <span class=\"near\">orange</span>: half without, although the preset asks for fan.",
     sp_spooler_no: "Spooler doesn’t apply this; only the FF preset has it",
     sp_spooler_043: "Spooler applies this from version 0.43",
+    pf_about: "How the check works",
+    pf_more: "Details",
+    pf_count_stop: "Critical: {n}",
+    pf_count_warn: "Warnings: {n}",
+    pf_count_info: "Info: {n}",
+    pf_count_ok: "No findings",
     pf_short_layers: "Layers too short",
     pfw_short_layers: "{n} layers print in less than {min_time} s (the shortest {shortest} s, Z {z} mm). OrcaSlicer couldn’t slow them down any further, so they won’t cool in time and may deform. A lower minimum speed helps, or several copies on the plate.",
     pf_bridge_fan_low: "Too little fan on overhangs",
@@ -2324,22 +2383,31 @@ function renderPreflight() {
     $('pf-fan-box').hidden = true;
     return;
   }
-  $('pf-head').innerHTML = [
-    [t('pf_file'), r.file],
-    [t('pf_source_process'), r.process ? r.process.replace(/^_local\/[^/]+\//, '') : '–'],
-    [t('pf_read_at'), r.at ? new Date(r.at * 1000).toLocaleTimeString(LOCALES[L]) : '–'],
-    [t('pf_time'), fmtDur(r.time)],
-    [t('pf_used'), r.filament_g != null ? fmtExact(r.filament_g) + ' g' : '–'], [t('pf_layers'), r.layers],
-    [t('pf_peak') + ((r.filaments || []).length > 1 && r.filament_label ? ' (' + r.filament_label + ')' : ''),
-      fmtExact(r.peak_flow) + ' mm³/s' + (r.measured_mvs ? ' / ' + t('pf_measured_short', {v: fmtExact(r.measured_mvs)}) : '')],
-  ].map(([k, v]) => `<span>${esc(k)}: <b>${esc(String(v))}</b></span>`).join('');
+  const stat = (icon, value, label, wide) => `<div class="pf-stat${wide ? ' wide' : ''}" title="${esc(label + ': ' + value)}">${pfIco(icon)}
+    <div><div class="v">${esc(String(value))}</div><div class="l">${esc(label)}</div></div></div>`;
+  $('pf-head').innerHTML = `<div class="pf-file">${pfIco('file')}<span>${esc(r.file || '–')}</span>
+      <span class="at">${esc(t('pf_read_at'))} ${esc(r.at ? new Date(r.at * 1000).toLocaleTimeString(LOCALES[L]) : '–')}</span></div>
+    <div class="pf-stats">${[
+      stat('clock', fmtDur(r.time), t('pf_time')),
+      stat('spool', r.filament_g != null ? fmtExact(r.filament_g) + ' g' : '–', t('pf_used')),
+      stat('layers', r.layers, t('pf_layers')),
+      stat('gauge', fmtExact(r.peak_flow) + ' mm³/s' + (r.measured_mvs ? ' / ' + fmtExact(r.measured_mvs) : ''),
+        t('pf_peak') + ((r.filaments || []).length > 1 && r.filament_label ? ' (' + r.filament_label + ')' : '')),
+      stat('sliders', r.process ? r.process.replace(/^_local\/[^/]+\//, '') : '–', t('pf_source_process'), true),
+    ].join('')}</div>`;
   const f = r.findings || [];
+  const counts = {stop: 0, warn: 0, info: 0};
+  f.forEach(x => { counts[x.level] = (counts[x.level] || 0) + 1; });
+  $('pf-summary').innerHTML = f.length
+    ? ['stop', 'warn', 'info'].filter(l => counts[l]).map(l => `<span class="pf-chip ${l}">${pfIco('lv_' + l)}${esc(t('pf_count_' + l, {n: counts[l]}))}</span>`).join('')
+    : `<span class="pf-chip ok">${pfIco('ok')}${esc(t('pf_count_ok'))}</span>`;
   $('pf-list').innerHTML = f.length ? f.map((x, i) => {
     const v = Object.assign({}, x.vars || {});
     Object.keys(v).forEach(k => { if (v[k] !== '' && isFinite(+v[k])) v[k] = fmtExact(+v[k]); });
     if (v.role) v.role = t('role_' + v.role);
     if (x.code === 'journal_risk') Object.assign(v, jrVars(x.vars));
-    const rows = (x.changes || []).length ? `<table class="chg">${x.changes.map(c => `<tr><td>${esc(dfLabel(c.key))}</td><td>${esc(dfValue(c.before))} → <b>${esc(dfValue(c.after))}</b></td></tr>`).join('')}</table>` : '';
+    const rows = (x.changes || []).length ? `<div class="pf-changes">${x.changes.map(c => `<span class="pf-change">${esc(dfLabel(c.key))}
+      ${c.before !== '' && c.before != null ? `<span class="from">${esc(dfValue(c.before))}</span>` : ''}<span class="to">${esc(dfValue(c.after))}</span></span>`).join('')}</div>` : '';
     let btn = (x.changes || []).length ? `<button data-pf="${i}">${esc(t('pf_fix'))}</button>` : '';
     if (r.can_fit && (x.code === 'flow_over_measured' || x.code === 'flow_at_limit')) btn += `<button data-pf-process="1">${esc(t('pf_process'))}</button>`;
     if (x.accept) btn += `<button data-pf-accept="${i}">${esc(t('pf_accept'))}</button>`;
@@ -2347,8 +2415,11 @@ function renderPreflight() {
     const how = x.test ? `<div class="note" style="margin-top:4px">${esc(t('tst_' + x.test))}</div>` : '';
     const layers = x.layer_ranges?.length ? `<details class="pf-layer-map" data-pf-layers="${i}">
       <summary>${esc(t('pf_show_layers'))}</summary><div class="pf-layers"></div></details>` : '';
-    return `<div class="cause lv-${x.level}"><div class="name">${esc(t('pf_' + x.code))} <span class="kind">${esc(t('pf_lv_' + x.level))}</span></div>
-      <div class="why">${esc(t('pfw_' + x.code, v))}${rows}${how}${layers}</div><div class="go">${btn}</div></div>`;
+    const [lead, rest] = pfSplit(t('pfw_' + x.code, v));
+    const more = rest || how ? `<details class="more"><summary>${esc(t('pf_more'))}</summary><div>${esc(rest)}</div>${how}</details>` : '';
+    return `<div class="cause pf lv-${x.level}"><div class="pf-badge">${pfIco(PF_TOPIC[x.code] || 'lv_' + x.level)}</div>
+      <div class="name">${esc(t('pf_' + x.code))} <span class="kind lv lv-${x.level}">${esc(t('pf_lv_' + x.level))}</span></div>
+      <div class="why"><div class="lead">${esc(lead)}</div>${rows}${more}${layers}</div><div class="go">${btn}</div></div>`;
   }).join('') : `<div class="pf-ok">${esc(t(Object.keys(r.roles || {}).length ? 'pf_clean' : 'pf_flow_unknown'))}</div>`;
   const roles = Object.entries(r.roles || {}).sort((a, b) => b[1].time - a[1].time);
   $('pf-flow-box').hidden = !roles.length;
@@ -2390,6 +2461,34 @@ function renderFanTable(r) {
   if (cfg.overhang_fan_speed != null) parts.push(t('pf_fan_overhang', {fan: cfg.overhang_fan_speed, from: cfg.overhang_fan_threshold || '–'}));
   if (cfg.close_fan_the_first_x_layers != null) parts.push(t('pf_fan_first', {n: cfg.close_fan_the_first_x_layers}));
   $('pf-fan-legend').innerHTML = esc(parts.join(' · ')) + (wants ? '<br>' + t('pf_fan_legend') : '');
+}
+// icons of the check: stroke paths in a 24-unit box
+const PF_ICONS = {
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  spool: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3.5v6M12 14.5v6M3.5 12h6M14.5 12h6"/>',
+  layers: '<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/>',
+  gauge: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-5"/><circle cx="12" cy="13" r="1.2"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  fan: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-1.5-4 .5-6.5 3-6.5 1.8 0 2.4 2 .8 3.6M14 12c4-1.5 6.5.5 6.5 3 0 1.8-2 2.4-3.6.8M12 14c1.5 4-.5 6.5-3 6.5-1.8 0-2.4-2-.8-3.6M10 12c-4 1.5-6.5-.5-6.5-3 0-1.8 2-2.4 3.6-.8"/>',
+  thermo: '<path d="M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0z"/><path d="M12 10v6"/>',
+  string: '<path d="M4 18c3-8 5 4 8-4s5 4 8-4"/>',
+  corner: '<path d="M4 20V8a4 4 0 0 1 4-4h12"/><path d="M8 20v-8a4 4 0 0 1 4-4h8"/>',
+  book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  lv_stop: '<path d="M8.2 3.5h7.6l5.4 5.4v7.6l-5.4 5.4H8.2l-5.4-5.4V8.9z"/><path d="M12 8v5M12 16.2v.3"/>',
+  lv_warn: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  lv_info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.3"/>',
+  ok: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+};
+const PF_TOPIC = {profile_behind: 'target', flow_over_measured: 'gauge', flow_at_limit: 'gauge', spool_short: 'spool', spool_tight: 'spool',
+  retractions: 'string', warp_brim: 'corner', short_layers: 'layers', bridge_fan_low: 'fan', fan_warping: 'fan', fan_threshold: 'fan',
+  overhang_threshold: 'fan', journal_risk: 'book', shared_temps: 'thermo'};
+function pfIco(name) { return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${PF_ICONS[name] || PF_ICONS.lv_info}</svg>`; }
+// the first sentence leads a finding; the rest waits under "Details"
+function pfSplit(text) {
+  const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(text || '');
+  return m && m[1].length >= 25 ? [m[1], m[2]] : [text || '', ''];
 }
 const JR_DEFECTS = ['stringing', 'first_layer', 'layer_split', 'dimensions', 'over_extrusion', 'under_extrusion', 'overhangs',
   'warping', 'seam', 'ghosting', 'top_holes', 'wall_gaps', 'curling', 'supports', 'layer_shift'];

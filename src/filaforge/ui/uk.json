@@ -571,7 +571,13 @@
     "hf_overhang_threshold": "Навіси від (%)",
     "hh_overhang_threshold": "Поріг обдуву навісів: навіси від цього нахилу отримують обдув мостів (OrcaSlicer: 0, 10, 25, 50, 75, 95%)",
     "sp_spooler_no": "Spooler цього не переносить, є лише в пресеті FF",
-    "sp_spooler_043": "Spooler переносить це з версії 0.43"
+    "sp_spooler_043": "Spooler переносить це з версії 0.43",
+    "pf_about": "Як працює перевірка",
+    "pf_more": "Деталі",
+    "pf_count_stop": "Критичні: {n}",
+    "pf_count_warn": "Попередження: {n}",
+    "pf_count_info": "Інформація: {n}",
+    "pf_count_ok": "Без зауважень"
   },
   "labels": {
     "nozzle_temperature": "Температура сопла",
