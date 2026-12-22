@@ -205,6 +205,9 @@ top finding. Select a row to see that filament's details. Then FilaForge checks:
 | First layer without a brim | ABS, ASA, PC, PA with a large first layer | **Fix**: outer brim |
 | Different material temperatures | several filaments with different bed or chamber temperatures | pick a shared value |
 
+- **Fix all** (next to the count of findings, when two or more have a fix) writes every fix at once. A process
+  change goes into the FF process already made from the same base for this filament, and FilaForge selects it (with
+  a way back). When a new FF copy of the filament is made, the message names it for you to select in OrcaSlicer.
 - **Show layers** on flow and retraction findings expands the layer and Z-height ranges.
 - **Flow and part fan per kind of move**: for every kind of move a bar for its share of the time, a flow bar (mean,
   a p99 tick, a dashed limit line) and a mean fan bar. Red: above the filament's limit, orange: from 90% of it,

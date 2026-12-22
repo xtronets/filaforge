@@ -210,6 +210,9 @@ i najważniejsza uwaga. Kliknij wiersz, żeby zobaczyć szczegóły tego filamen
 | Pierwsza warstwa bez brzegu | ABS, ASA, PC, PA z dużą pierwszą warstwą | **Popraw**: brzeg zewnętrzny |
 | Różne temperatury materiałów | kilka filamentów z różną temperaturą stołu lub komory | dobierz wspólną wartość |
 
+- **Popraw wszystko** (obok licznika uwag, gdy poprawkę mają co najmniej dwie uwagi) zapisuje wszystkie poprawki naraz.
+  Zmiana procesu trafia do procesu FF zrobionego już z tej samej bazy dla tego filamentu, a FilaForge od razu go wybiera
+  (z możliwością powrotu). Gdy powstanie nowa kopia FF filamentu, komunikat podaje jej nazwę do wybrania w Orce.
 - **Pokaż warstwy** przy uwagach o przepływie i retrakcjach rozwija zakresy warstw i wysokości Z.
 - **Przepływ i nawiew według rodzaju ruchu**: dla każdego rodzaju ruchu pasek udziału czasu, pasek przepływu
   (średnia, kreska p99, linia przerywana limitu) i pasek średniego nawiewu. Czerwony: ponad limit filamentu,
