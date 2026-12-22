@@ -197,7 +197,8 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 .pf-stat.wide .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-stat .l { font-size: 11px; color: var(--muted); }
 .pf-stat > div { min-width: 0; }
-.pf-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.pf-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.pf-summary .pf-all { margin-left: auto; }
 .pf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: 12px; font-weight: 650;
            border: 1px solid var(--border); }
 .pf-chip .ico { width: 16px; height: 16px; }
@@ -689,7 +690,7 @@ const T = {
     pf_unreadable: 'Nie udało się odczytać G-code. Kliknij „Sprawdź ponownie”. Jeśli plik tymczasowy zniknął, potnij płytę ponownie.',
     pf_again: 'Sprawdź ponownie', pf_file: 'Plik', pf_filament: 'Filament', pf_time: 'Czas', pf_used: 'Zużycie', pf_layers: 'Warstwy',
     pf_peak: 'Szczyt przepływu', pf_measured_short: 'zmierzone {v}', pf_flow: 'Przepływ według rodzaju ruchu (mm³/s)',
-    pf_role: 'Ruch', pf_share: 'Czasu', pf_mean: 'Średnio', pf_fix: 'Popraw', pf_applied: 'Zapisane w {names}. Potnij ponownie, żeby sprawdzić.',
+    pf_role: 'Ruch', pf_share: 'Czasu', pf_mean: 'Średnio', pf_fix: 'Popraw', pf_fix_all: 'Popraw wszystko ({n})', pf_pick_filament: 'Wybierz filament „{name}” w Orce.', pf_skipped: 'Pominięto: {names}, bo zmieniają te same ustawienia na inne wartości.', pf_fixed: 'Poprawione', pf_applied: 'Zapisane w {names}. Potnij ponownie, żeby sprawdzić.',
     pf_lv_stop: 'krytyczne', pf_lv_warn: 'ostrzeżenie', pf_lv_info: 'informacja',
     pf_process: 'Podgląd zmian procesu',
     pf_source_process: 'Proces z G-code', pf_read_at: 'Odczytano G-code',
@@ -1090,7 +1091,7 @@ const T = {
     pf_unreadable: 'Could not read the G-code. Click “Check again”. If the temporary file is gone, slice the plate again.',
     pf_again: 'Check again', pf_file: 'File', pf_filament: 'Filament', pf_time: 'Time', pf_used: 'Used', pf_layers: 'Layers',
     pf_peak: 'Peak flow', pf_measured_short: 'measured {v}', pf_flow: 'Flow by feature (mm³/s)',
-    pf_role: 'Feature', pf_share: 'Time', pf_mean: 'Mean', pf_fix: 'Fix', pf_applied: 'Saved in {names}. Slice again to check.',
+    pf_role: 'Feature', pf_share: 'Time', pf_mean: 'Mean', pf_fix: 'Fix', pf_fix_all: 'Fix all ({n})', pf_pick_filament: 'Select the filament “{name}” in OrcaSlicer.', pf_skipped: 'Left out: {names}, as they set the same settings to other values.', pf_fixed: 'Fixed', pf_applied: 'Saved in {names}. Slice again to check.',
     pf_lv_stop: 'critical', pf_lv_warn: 'warning', pf_lv_info: 'info',
     pf_process: 'Preview process changes',
     pf_source_process: 'Process from G-code', pf_read_at: 'G-code read at',
@@ -2444,6 +2445,9 @@ function renderPreflight() {
   $('pf-summary').innerHTML = f.length
     ? ['stop', 'warn', 'info'].filter(l => counts[l]).map(l => `<span class="pf-chip ${l}">${pfIco('lv_' + l)}${esc(t('pf_count_' + l, {n: counts[l]}))}</span>`).join('')
     : `<span class="pf-chip ok">${pfIco('ok')}${esc(t('pf_count_ok'))}</span>`;
+  const fixable = f.filter(x => (x.changes || []).length).length;
+  if (fixable > 1) $('pf-summary').insertAdjacentHTML('beforeend',
+    `<button class="pf-all" data-pf-all="1">${esc(t('pf_fix_all', {n: fixable}))}</button>`);
   $('pf-list').innerHTML = f.length ? f.map((x, i) => {
     const v = Object.assign({}, x.vars || {});
     Object.keys(v).forEach(k => { if (v[k] !== '' && isFinite(+v[k])) v[k] = fmtExact(+v[k]); });
@@ -2653,6 +2657,13 @@ $('pf-list').addEventListener('click', e => {
     PF.busy = true;
     pb.disabled = true;
     send(Object.assign({cmd: 'preflight_process'}, target));
+    return;
+  }
+  const all = e.target.closest('[data-pf-all]');
+  if (all && PF.report) {
+    all.disabled = true;
+    document.querySelectorAll('#pf-list [data-pf]').forEach(x => { x.disabled = true; });
+    send(Object.assign({cmd: 'preflight_apply_all'}, target));
     return;
   }
   const ab = e.target.closest('[data-pf-accept]');
@@ -2956,7 +2967,16 @@ function onMessage(m) {
       if (m.saved) S.saved = m.saved;
       const notes = (m.written && m.written.notes) || {};
       const left = (notes.left_out || []).length ? ' ' + t('left_out', {keys: notes.left_out.join(', ')}) : '';
-      toast(t('pf_applied', {names: [m.written && m.written.filament, m.written && m.written.process].filter(Boolean).join(', ')}) + left, !!left);
+      const pick = m.pick_filament ? ' ' + t('pf_pick_filament', {name: m.pick_filament}) : '';
+      const skipped = (m.skipped || []).length ? ' ' + t('pf_skipped', {names: m.skipped.map(c => t('pf_' + c)).join(', ')}) : '';
+      if (!m.selecting || pick || skipped || left)
+        toast(t('pf_applied', {names: [m.written && m.written.filament, m.written && m.written.process].filter(Boolean).join(', ')}) + pick + skipped + left, !!(left || skipped));
+      const report = PF.report;
+      (m.codes || []).forEach(code => {
+        const i = report ? (report.findings || []).findIndex(x => x.code === code) : -1;
+        const b = i >= 0 && document.querySelector(`#pf-list [data-pf="${i}"]`);
+        if (b) { b.disabled = true; b.textContent = t('pf_fixed'); }
+      });
       break;
     }
     case 'defect_history':

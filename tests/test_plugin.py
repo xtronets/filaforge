@@ -636,6 +636,56 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(after["measured_mvs"], 24)
         self.assertNotIn("flow_at_limit", [f["code"] for f in after["findings"]])
 
+    def test_preflight_fix_all_reuses_and_selects_the_process(self):
+        import types
+        import test_gcode
+        from filaforge.core import preflight
+        self.send(cmd="init")
+        lines = test_gcode.fake_gcode(speed=200.0, infill_speed=300.0, config={
+            "filament_settings_id": '"Generic PLA @K1C-all"', "filament_type": "PLA", "nozzle_diameter": "0.4",
+            "printer_settings_id": '"Creality K1C 0.4 nozzle"', "print_settings_id": '"0.20mm Standard @Creality K1C"'})
+        path = os.path.join(self.data, "plate_1.gcode")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        self.page.on_lifecycle_event("GCodeExportFinished", types.SimpleNamespace(code="Ok", msg=path))
+        report = self.last("preflight", self.send(cmd="preflight"))["report"]
+        bundle = self.orca.host.preset_bundle()
+        bundle.filaments.selected = next(i for i, p in enumerate(bundle.filaments.presets)
+                                         if p.name == report["filament"])
+        findings = [
+            {"code": "retractions", "level": "warn", "changes": [
+                {"target": "process", "key": "reduce_crossing_wall", "before": "0", "after": "1"}]},
+            {"code": "fan_threshold", "level": "warn", "changes": [
+                {"target": "filament", "key": "fan_cooling_layer_time", "before": "5", "after": "60"}]},
+            {"code": "short_layers", "level": "warn", "changes": [
+                {"target": "filament", "key": "fan_cooling_layer_time", "before": "5", "after": "30"}]},
+            {"code": "flow_at_limit", "level": "info"}]
+        target = dict(generation=report["generation"], extruder=report["extruder"], filament=report["filament"])
+        with patch.object(preflight, "check", lambda result, ctx: {"findings": findings}):
+            posted = self.send(cmd="preflight_apply_all", **target)
+            done = self.last("preflight_applied", posted)
+            self.assertEqual(done["codes"], ["retractions", "fan_threshold"])
+            self.assertEqual(done["skipped"], ["short_layers"])
+            self.assertTrue(done["selecting"])
+            # a system filament: its FilaForge copy is new and has to be picked in OrcaSlicer
+            self.assertTrue(done["pick_filament"])
+            made = done["written"]["process"]
+            self.assertTrue(self.last("preflight_selected", posted)["ok"])
+            self.assertTrue(self.orca.selected[-1].endswith(made))
+            folder = os.path.join(self.data, "user", "4242", "_local", "filaforge")
+            with open(os.path.join(folder, "process", made + ".json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["reduce_crossing_wall"], "1")
+            # back on the base process, a fix goes into the same FilaForge process: no "… 2" copy
+            self.orca.host.preset.process.begin_update("0.20mm Standard @Creality K1C").commit()
+            findings[0]["changes"][0]["after"] = "1"
+            findings[0]["changes"].append({"target": "process", "key": "wall_loops", "before": "2", "after": "3"})
+            again = self.last("preflight_applied", self.send(cmd="preflight_apply", code="retractions", **target))
+            self.assertEqual(again["written"]["process"], made)
+            self.assertFalse(again["written"]["created"])
+            with open(os.path.join(folder, "process", made + ".json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["wall_loops"], "3")
+            self.assertFalse(os.path.exists(os.path.join(folder, "process", made + " 2.json")))
+
     def test_preflight_discards_out_of_order_reports(self):
         import test_gcode
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Polski
+
+**Kontrola przed wydrukiem**
+- **Popraw wszystko**: gdy co najmniej dwie uwagi mają poprawkę, jeden przycisk zapisuje je wszystkie naraz. Uwaga, która zmienia to samo ustawienie na inną wartość niż wcześniejsza, jest pomijana i wymieniona w komunikacie.
+- **Popraw** zapisuje zmianę procesu w procesie FF, który FilaForge zrobił już z tej samej bazy dla tego filamentu, zamiast tworzyć kopię „… FF 2”.
+- Po poprawce FilaForge od razu wybiera w Orce proces, do którego trafiła zmiana, z możliwością powrotu do poprzedniego. Filamentu wtyczka nie może wybrać sama, więc gdy powstała nowa kopia FF filamentu, komunikat podaje jej nazwę do wybrania.
+- Poprawione uwagi mają przycisk „Poprawione”, żeby nie zapisać tej samej zmiany drugi raz.
+
+### English
+
+**The pre-flight check**
+- **Fix all**: when two or more findings have a fix, one button writes them all at once. A finding that sets the same setting to another value than an earlier one is left out and named in the message.
+- **Fix** writes a process change into the FF process FilaForge already made from the same base for this filament, instead of a "… FF 2" copy.
+- After a fix, FilaForge selects the process the change went into, with a way back to the previous one. A plugin can't select a filament, so when a new FF copy of the filament was made, the message names it for you to pick.
+- Fixed findings show "Fixed", so the same change isn't written twice.
+
 ## 1.0.0
 
 Pierwsze stabilne wydanie. FilaForge robi presety filamentów z otwartych baz, kart technicznych i Twoich pomiarów, dobiera chłodzenie, sprawdza każdy pocięty G-code przed drukiem i pomaga naprawić defekty wydruku.

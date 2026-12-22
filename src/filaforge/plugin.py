@@ -713,14 +713,56 @@ def write_fix(bundle, info, chosen, proc_preset, changes, reason="defect"):
             out.setdefault("notes", {}).update(install_notes(report))
         else:
             label = orca_presets.bare_name(info["filament"])
-            new_name = free_name(bundle, writer.safe_name(writer.with_marker(process.process_name(name, label))))
             own = not is_system(bundle.prints, name)
+            stem = writer.safe_name(writer.with_marker(process.process_name(name, label)))
+            mine_process = own_process(bundle, stem, name, config if own else None)
+            if mine_process is not None:
+                # FilaForge already made this base's process for this filament: the fix goes into it, no "… 2" copy
+                ff, meta, data = mine_process
+                new = dict(data)
+                for key, value in mine.items():
+                    new[key] = [value] if isinstance(data.get(key), list) else value
+                ff.save(new, reload_fn, Tab._meta(meta), reason)
+                out[target] = stem
+                continue
+            new_name = free_name(bundle, stem)
             new = process.preset(name, new_name, [info["printer"]] if info["printer"] else [],
                                  [{"key": k, "new": v} for k, v in mine.items()], config if own else None)
             install(new, bundle, info["printer"])
         out[target] = new_name
         out["created"].append({"kind": target, "name": new_name})
     return out
+
+
+def own_process(bundle, name, base_name, base_config=None):
+    """(bundle, state entry, preset) of FilaForge's process called name made from base_name, or None: one made from
+    another base (its parent differs) is left alone."""
+    ff, meta = find_saved(bundle, name)
+    if ff is None or meta.get("kind") != "process" or not os.path.exists(meta.get("file", "")):
+        return None
+    data = read_json(meta["file"])
+    parent = (str(base_config.get("inherits") or "").strip().strip('"') if base_config is not None else base_name)
+    if data.get("type") != "process" or str(data.get("inherits") or "") != parent:
+        return None
+    return ff, meta, data
+
+
+def preflight_merge(findings):
+    """(codes, skipped codes, changes) of the findings' fixes put together, in the findings' order."""
+    codes, skipped, merged, seen = [], [], [], {}
+    for finding in findings:
+        changes = finding.get("changes") or []
+        if not changes:
+            continue
+        if any(seen.get((c["target"], c["key"]), c["after"]) != c["after"] for c in changes):
+            skipped.append(finding["code"])
+            continue
+        for change in changes:
+            if (change["target"], change["key"]) not in seen:
+                seen[(change["target"], change["key"])] = change["after"]
+                merged.append(change)
+        codes.append(finding["code"])
+    return codes, skipped, merged
 
 
 def undo_fix(bundle, record):
@@ -1288,8 +1330,34 @@ class Tab:
                         if f["code"] == data.get("code")), None)
         if not changes:
             raise ValueError("pf_preview_stale")
+        self._apply_fixes(bundle, info, chosen, proc_preset, changes, [data.get("code")])
+
+    def on_preflight_apply_all(self, data):
+        """Every finding's fix at once, written in one go: a finding whose change clashes with an earlier one's
+        (the same setting, another value) is left out and named."""
+        bundle, info, chosen, proc_preset, ctx, result = self._preflight_target(data)
+        ctx["cooling"] = bool(read_settings().get("check_cooling"))
+        codes, skipped, merged = preflight_merge(preflight.check(result, ctx)["findings"])
+        if not codes:
+            raise ValueError("pf_preview_stale")
+        self._apply_fixes(bundle, info, chosen, proc_preset, merged, codes, skipped)
+
+    def _apply_fixes(self, bundle, info, chosen, proc_preset, changes, codes, skipped=()):
+        """Write the changes and select the process they went into, so the next slice uses them. The filament can't
+        be selected from a plugin: a new copy of it is named for the user to pick."""
+        current = _selected(bundle.prints)
+        current = str(current.name) if current is not None else ""
         written = write_fix(bundle, info, chosen, proc_preset, changes, reason="preflight")
-        self.reply("preflight_applied", code=data.get("code"), written=written, saved=saved_presets(bundle))
+        new_filament = any(c["kind"] == "filament" for c in written["created"])
+        target = written.get("process")
+        full = FF_PREFIX + target if target else ""
+        editor = getattr(getattr(getattr(orca.host, "preset", None), "process", None), "begin_update", None)
+        select = bool(target and current not in (full, target) and editor is not None and not self.process_selecting)
+        self.reply("preflight_applied", code=codes[0], codes=list(codes), skipped=list(skipped), written=written,
+                   pick_filament=written["filament"] if new_filament else "", selecting=select,
+                   saved=saved_presets(bundle))
+        if select:
+            self._select_process(editor, (full, target), printer_info(bundle)["name"], previous=current)
 
     def on_journal_log(self, data):
         """Log how the checked print came out: data {generation, extruder, outcome}."""
