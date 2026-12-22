@@ -2225,6 +2225,12 @@ document.body.addEventListener('click', e => {
 });
 $('btn-defects').addEventListener('click', dfOpen);
 const PF = {report: null, status: null, extruder: null, preview: null, previous: '', busy: false};
+// codes fixed for this slice and head: cleared by a new slice (a new generation)
+function pfFixed(r) {
+  const key = r.generation + '/' + r.extruder;
+  if (!PF.fixed || PF.fixed.key !== key) PF.fixed = {key, codes: new Set()};
+  return PF.fixed.codes;
+}
 function pfCurrent() {
   const report = PF.report;
   if (!report) return null;
@@ -2445,7 +2451,8 @@ function renderPreflight() {
   $('pf-summary').innerHTML = f.length
     ? ['stop', 'warn', 'info'].filter(l => counts[l]).map(l => `<span class="pf-chip ${l}">${pfIco('lv_' + l)}${esc(t('pf_count_' + l, {n: counts[l]}))}</span>`).join('')
     : `<span class="pf-chip ok">${pfIco('ok')}${esc(t('pf_count_ok'))}</span>`;
-  const fixable = f.filter(x => (x.changes || []).length).length;
+  const fixed = pfFixed(r);
+  const fixable = f.filter(x => (x.changes || []).length && !fixed.has(x.code)).length;
   if (fixable > 1) $('pf-summary').insertAdjacentHTML('beforeend',
     `<button class="pf-all" data-pf-all="1">${esc(t('pf_fix_all', {n: fixable}))}</button>`);
   $('pf-list').innerHTML = f.length ? f.map((x, i) => {
@@ -2455,7 +2462,8 @@ function renderPreflight() {
     if (x.code === 'journal_risk') Object.assign(v, jrVars(x.vars));
     const rows = (x.changes || []).length ? `<div class="pf-changes">${x.changes.map(c => `<span class="pf-change">${esc(dfLabel(c.key))}
       ${c.before !== '' && c.before != null ? `<span class="from">${esc(dfValue(c.before))}</span>` : ''}<span class="to">${esc(dfValue(c.after))}</span></span>`).join('')}</div>` : '';
-    let btn = (x.changes || []).length ? `<button data-pf="${i}">${esc(t('pf_fix'))}</button>` : '';
+    let btn = (x.changes || []).length ? (fixed.has(x.code) ? `<button disabled>${esc(t('pf_fixed'))}</button>`
+      : `<button data-pf="${i}">${esc(t('pf_fix'))}</button>`) : '';
     if (r.can_fit && (x.code === 'flow_over_measured' || x.code === 'flow_at_limit')) btn += `<button data-pf-process="1">${esc(t('pf_process'))}</button>`;
     if (x.accept) btn += `<button data-pf-accept="${i}">${esc(t('pf_accept'))}</button>`;
     if (x.test && TEST_CALIB[x.test]) btn += `<button class="secondary" data-pf-test="${esc(x.test)}">${esc(t('df_enter'))}</button>`;
@@ -2645,6 +2653,15 @@ $('btn-pf-undo').addEventListener('click', () => {
   renderProcessPreview();
   send({cmd: 'preflight_process_undo'});
 });
+// "Fix all" sits in the summary row above the findings, outside #pf-list
+$('pf-summary').addEventListener('click', e => {
+  const all = e.target.closest('[data-pf-all]');
+  const report = pfCurrent();
+  if (!all || !report) return;
+  all.disabled = true;
+  document.querySelectorAll('#pf-list [data-pf]').forEach(x => { x.disabled = true; });
+  send({cmd: 'preflight_apply_all', generation: report.generation, extruder: report.extruder, filament: report.filament});
+});
 $('pf-list').addEventListener('click', e => {
   const report = pfCurrent();
   if (!report) return;
@@ -2657,13 +2674,6 @@ $('pf-list').addEventListener('click', e => {
     PF.busy = true;
     pb.disabled = true;
     send(Object.assign({cmd: 'preflight_process'}, target));
-    return;
-  }
-  const all = e.target.closest('[data-pf-all]');
-  if (all && PF.report) {
-    all.disabled = true;
-    document.querySelectorAll('#pf-list [data-pf]').forEach(x => { x.disabled = true; });
-    send(Object.assign({cmd: 'preflight_apply_all'}, target));
     return;
   }
   const ab = e.target.closest('[data-pf-accept]');
@@ -2971,12 +2981,9 @@ function onMessage(m) {
       const skipped = (m.skipped || []).length ? ' ' + t('pf_skipped', {names: m.skipped.map(c => t('pf_' + c)).join(', ')}) : '';
       if (!m.selecting || pick || skipped || left)
         toast(t('pf_applied', {names: [m.written && m.written.filament, m.written && m.written.process].filter(Boolean).join(', ')}) + pick + skipped + left, !!(left || skipped));
-      const report = PF.report;
-      (m.codes || []).forEach(code => {
-        const i = report ? (report.findings || []).findIndex(x => x.code === code) : -1;
-        const b = i >= 0 && document.querySelector(`#pf-list [data-pf="${i}"]`);
-        if (b) { b.disabled = true; b.textContent = t('pf_fixed'); }
-      });
+      const report = pfCurrent();
+      if (report) (m.codes || [m.code]).forEach(code => pfFixed(report).add(code));
+      if ($('dlg-preflight').open) renderPreflight();
       break;
     }
     case 'defect_history':
