@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from filaforge.core import gcode, preflight, process  # noqa: E402
+from filaforge.core import adaptive, gcode, preflight, process  # noqa: E402
 
 AREA = math.pi * (1.75 / 2) ** 2
 
@@ -222,6 +222,37 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual([check["setting"] for check in preflight.shared_temperatures(result, contexts)], ["chamber"])
         result.config["print_sequence"] = "by object"
         self.assertEqual(preflight.shared_temperatures(result, contexts), [])
+
+
+class AdaptivePaCheckTests(unittest.TestCase):
+    MODEL = "0.04,3,1000\n0.035,8,1000\n0.03,8,5000"
+
+    def codes(self, config, mine):
+        r = gcode.parse(fan_gcode(config=dict({"enable_pressure_advance": "1", "pressure_advance": "0.04"}, **config)))
+        return {f["code"]: f for f in preflight.check(r, {"cls": "PLA", "measured": mine})["findings"]}
+
+    def test_foreign_model_over_a_measured_pa(self):
+        on = {"adaptive_pressure_advance": "1", "adaptive_pressure_advance_model": '"%s"' % self.MODEL.replace("\n", "\\n")}
+        found = self.codes(on, {"pressure_advance": 0.04})
+        self.assertEqual(found["pa_overridden"]["changes"], [{"target": "filament", "key": "adaptive_pressure_advance",
+                                                              "before": "1", "after": "0"}])
+        self.assertNotIn("pa_overridden", self.codes({}, {"pressure_advance": 0.04}))
+        self.assertNotIn("pa_overridden", self.codes(on, {}))
+        model = adaptive.parse(self.MODEL)
+        self.assertEqual(self.codes(on, {"pressure_advance": 0.04, "pa_model": model}), {})
+        found = self.codes({"adaptive_pressure_advance": "0"}, {"pa_model": model})
+        self.assertEqual([(c["key"], c["after"]) for c in found["profile_behind"]["changes"]],
+                         [("adaptive_pressure_advance", "1"), ("adaptive_pressure_advance_model", self.MODEL)])
+
+    def test_grid_from_the_print(self):
+        r = gcode.parse(fan_gcode(config={"layer_height": "0.2", "line_width": "0.42", "nozzle_diameter": "0.4",
+                                          "default_acceleration": "10000", "outer_wall_acceleration": "3000",
+                                          "inner_wall_acceleration": "50%", "top_surface_acceleration": "500"}))
+        grid = preflight.check(r, {"cls": "PLA"})["pa_grid"]
+        self.assertEqual(grid["accels"], [1000, 5000, 10000])
+        self.assertTrue(1 <= len(grid["speeds"]) <= 3 and max(grid["speeds"]) <= 250)
+        self.assertEqual(len(grid["flows"]), len(grid["speeds"]))
+        self.assertIsNone(preflight.check(gcode.parse(["G1 X1"]), {"cls": "PLA"})["pa_grid"])
 
 
 if __name__ == "__main__":

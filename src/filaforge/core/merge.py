@@ -6,6 +6,7 @@ Within a kind the more trusted source wins. Values a source gives as a range (no
 check the others: a preset value inside the maker's range is kept, one outside it is replaced.
 """
 
+from . import adaptive
 from .model import BASELINE, DECLARED, ESTIMATED, KIND_RANK, PRESET, TESTED, Observation
 from .text import round_to
 
@@ -243,6 +244,11 @@ def orca_settings(picks, base_config=None, chamber_control=False):
     chamber_control: the printer heats its chamber, so a chamber temperature also switches its control on."""
     base_config = base_config or {}
     out = []
+    model = adaptive.safe(picks["pa_model"].value) if "pa_model" in picks else []
+    if model and ("pressure_advance" not in picks or picks["pressure_advance"].kind != TESTED):
+        own = picks["pa_model"]
+        picks = dict(picks, pressure_advance=Pick("pressure_advance", adaptive.middle(model), own.kind, own.source, own.label,
+                                                  own.url, "middle of your adaptive PA measurements", own.basis))
     nozzle = picks.get("nozzle_temp")
     nozzle_range = picks.get("nozzle_temp_range")
     fan_min, fan_max = picks.get("fan_min"), picks.get("fan_max")
@@ -292,6 +298,19 @@ def orca_settings(picks, base_config=None, chamber_control=False):
         out.append({"orca_key": orca_key, "value": text, "from": key, "kind": pick.kind,
                     "apply": default and not same, "same_as_base": same, "note": note,
                     "confidence": pick.confidence()})
+    base_on = adaptive.is_on(base_config.get(adaptive.SWITCH))
+    pa = picks.get("pressure_advance")
+    if model:
+        rows = ((adaptive.SWITCH, "1", base_on), (adaptive.MODEL, adaptive.text(model),
+                                                  adaptive.safe(base_config.get(adaptive.MODEL)) == model))
+        for orca_key, text, same in rows:
+            out.append({"orca_key": orca_key, "value": text, "from": "pa_model", "kind": TESTED, "apply": not same,
+                        "same_as_base": same, "note": "", "confidence": "high"})
+    elif base_on and pa is not None and pa.kind == TESTED:
+        # the base preset's model would override the user's own value
+        out.append({"orca_key": adaptive.SWITCH, "value": "0", "from": "pressure_advance", "kind": TESTED, "apply": True,
+                    "same_as_base": False, "note": "the base preset's adaptive model would override your measured PA",
+                    "confidence": "high"})
     notes = []
     for key, fmt in (("dry_temp", "Drying: %g °C"), ("dry_time", "%g h")):
         if key in picks:
@@ -306,4 +325,6 @@ def orca_settings(picks, base_config=None, chamber_control=False):
 def measured_observations(values, label="Your measurement"):
     """Observations of the user's tested values ({canonical key: number})."""
     return [Observation(k, float(v), TESTED, "user", label, "", 1.0) for k, v in (values or {}).items()
-            if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if isinstance(v, (int, float)) and not isinstance(v, bool)] + [
+                Observation("pa_model", adaptive.text(v), TESTED, "user", label, "", 1.0)
+                for v in [adaptive.safe((values or {}).get("pa_model"))] if v]

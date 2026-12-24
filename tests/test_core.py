@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 import helpers
-from filaforge.core import defects, habits, history, measured, merge, net, process, research, review, spoolman, writer
+from filaforge.core import adaptive, defects, habits, history, measured, merge, net, process, research, review, spoolman, writer
 from filaforge.core.model import BASELINE, DECLARED, ESTIMATED, PRESET, TESTED, Identity, Observation
 from filaforge.core.net import CannedFetcher, FetchError
 from filaforge.core.sources import ofd, orca_presets, spoolmandb, tds
@@ -824,6 +824,81 @@ class Fixes111Tests(unittest.TestCase):
         self.assertEqual(change("filament_retraction_length", ["nil", "0.8"], "nil", "1"), ["1", "1"])
         self.assertEqual(change("nozzle_temperature", "220,220", "220", "215"), ["215", "215"])
         self.assertEqual(change("brim_type", None, "no_brim", "outer_only"), ["outer_only"])
+
+
+class AdaptivePaTests(unittest.TestCase):
+    MODEL = "0.04,3,1000\n0.035,8,1000\n0.03,8,5000"
+
+    def settings(self, tested, base):
+        obs = merge.measured_observations(tested)
+        return {s["orca_key"]: s for s in merge.orca_settings(merge.merge(obs), base)}
+
+    def test_parse(self):
+        points = [[0.04, 3.0, 1000.0], [0.035, 8.0, 1000.0], [0.03, 8.0, 5000.0]]
+        self.assertEqual(adaptive.parse(self.MODEL), points)
+        self.assertEqual(adaptive.parse('"%s"' % self.MODEL.replace("\n", "\\n")), points)     # as in a G-code
+        self.assertEqual(adaptive.parse([self.MODEL]), points)
+        self.assertEqual(adaptive.text(points), self.MODEL)
+        self.assertEqual(adaptive.parse(""), [])
+        for bad, code in (("0.04,3", "pa_model_line"), ("0.04,3,1000", "pa_model_count"), ("x,3,1000", "pa_model_line"),
+                          ("9,3,1000\n0.1,4,1000\n0.1,5,1000", "pa_model_line"),
+                          ("0.1,3,1000\n0.2,3,1000\n0.1,5,1000", "pa_model_twice")):
+            with self.assertRaisesRegex(ValueError, code):
+                adaptive.parse(bad)
+        self.assertEqual(adaptive.safe("0,0,0\n0,0,0"), [])
+
+    def test_measured_pa_switches_a_foreign_model_off(self):
+        base = {"pressure_advance": "0.03", "adaptive_pressure_advance": "1", "adaptive_pressure_advance_model": self.MODEL}
+        rows = self.settings({"pressure_advance": 0.055}, base)
+        self.assertEqual((rows["adaptive_pressure_advance"]["value"], rows["adaptive_pressure_advance"]["apply"]), ("0", True))
+        self.assertNotIn("adaptive_pressure_advance", self.settings({"pressure_advance": 0.055}, {"adaptive_pressure_advance": "0"}))
+        self.assertNotIn("adaptive_pressure_advance", self.settings({"flow_ratio": 0.98}, base))
+
+    def test_measured_model_goes_into_the_preset(self):
+        rows = self.settings({"pa_model": adaptive.parse(self.MODEL)}, {"adaptive_pressure_advance": "0"})
+        self.assertEqual({k: rows[k]["value"] for k in rows}, {
+            "pressure_advance": "0.035", "enable_pressure_advance": "1", "adaptive_pressure_advance": "1",
+            "adaptive_pressure_advance_model": self.MODEL})
+        preset = writer.filament_preset("x", {"adaptive_pressure_advance_model": '"0,0,0\\n0,0,0"'},
+                                        {k: r["value"] for k, r in rows.items()}, "P", Identity("Sunlu", "PLA", ""), "k")
+        self.assertEqual(preset["adaptive_pressure_advance_model"], [self.MODEL])
+        self.assertEqual(writer.problem(preset), "")
+        again = self.settings({"pa_model": adaptive.parse(self.MODEL)},
+                              {"adaptive_pressure_advance": "1", "adaptive_pressure_advance_model": self.MODEL})
+        self.assertFalse(again["adaptive_pressure_advance_model"]["apply"])
+
+    def test_store_keeps_the_model_per_nozzle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store, ident = measured.Store(folder), Identity("Sunlu", "PLA", "")
+            store.set(ident, "K1C", {"pa_model": self.MODEL, "flow_ratio": "0.98"}, 0.4)
+            self.assertEqual(store.get(ident, "K1C", 0.4)["pa_model"], adaptive.parse(self.MODEL))
+            self.assertNotIn("pa_model", store.get(ident, "K1C", 0.6))
+            store.set(ident, "K1C", store.get(ident, "K1C", 0.4), 0.4)       # what a saved outcome does
+            self.assertIn("pa_model", store.get(ident, "K1C", 0.4))
+            with self.assertRaisesRegex(ValueError, "pa_model_count"):
+                store.set(ident, "K1C", {"pa_model": "0.04,3,1000"}, 0.4)
+
+    def test_spoolman_model_is_read_when_on(self):
+        def keys(on):
+            section = {"pressure_advance": "0.04", "adaptive_pressure_advance": on, "adaptive_pressure_advance_model": self.MODEL}
+            return {o.key for o in spoolman.tested({"extra": {"orca_settings": json.dumps(json.dumps({"*": section}))}}, "P")}
+        self.assertEqual(keys("1"), {"pressure_advance", "pa_model"})
+        self.assertEqual(keys("0"), {"pressure_advance"})
+
+    def test_bridge_with_gaps_gets_more_material(self):
+        ctx = {"cls": "PLA", "filament": {"overhang_fan_speed": "100"},
+               "process": {"bridge_flow": "1", "bridge_density": "100%", "enable_overhang_speed": "1"}}
+
+        def changes(look):
+            return {c["cause"]: c["changes"] for c in defects.plan("overhangs", ctx, {"which": "bridges", "bridge_look": look})}
+        gaps, sag = changes("gaps"), changes("sag")
+        self.assertEqual((gaps["bridge_flow_up"][0]["after"], gaps["bridge_density"][0]["after"]), ("1.1", "110%"))
+        self.assertNotIn("bridge_flow", gaps)
+        self.assertEqual(sag["bridge_flow"][0]["after"], "0.95")
+        self.assertNotIn("bridge_flow_up", sag)
+        ctx["process"].update(bridge_flow="1.5", bridge_density="120%")
+        self.assertNotIn("bridge_flow_up", changes("gaps"))
+        self.assertNotIn("bridge_density", changes("gaps"))
 
 
 if __name__ == "__main__":

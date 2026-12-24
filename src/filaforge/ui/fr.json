@@ -589,7 +589,32 @@
     "pf_moves_rest": "Autres mouvements, moins de 1% du temps ({n}) : {names}",
     "pf_moves_sum": "pic {peak} sur {lim} mm³/s, ventilation moyenne {fan}%",
     "pf_moves_marks": "Barre de débit : moyenne, trait : p99, ligne pointillée : limite.",
-    "pf_moves_share": "Part du temps"
+    "pf_moves_share": "Part du temps",
+    "cal_order": "Ordre des tests :",
+    "cal_all": "Tous les tests sont faits :",
+    "cal_done": "Mesuré",
+    "cal_next": "Test suivant",
+    "cal_later": "Plus tard",
+    "ap_title": "Pressure Advance adaptatif (facultatif)",
+    "ap_note": "Un PA distinct pour chaque débit et chaque accélération. OrcaSlicer l’utilise alors à la place du PA simple. Klipper de juillet 2024 ou plus récent est nécessaire ; une version plus ancienne peut laisser des marques sur les parois.",
+    "ap_how": "OrcaSlicer → Calibration → Pressure Advance → motif (Pattern). Vitesses : {speeds}. Accélérations : {accels}. Le débit est imprimé sur l’échantillon : s’il diffère du tableau, saisissez-le dans le champ ci-dessous.",
+    "ap_from": "Points tirés de l’impression découpée : {file} ({name}).",
+    "ap_default": "Ce sont des points de départ. Découpez un modèle et FilaForge les adaptera à votre impression.",
+    "ap_flow": "Débit",
+    "ap_model": "Modèle : PA, débit, accélération (une mesure par ligne, au moins 3)",
+    "ap_points": "{n} mesures",
+    "pa_model_line": "PA adaptatif : chaque ligne contient PA, débit et accélération, par ex. 0.036,3.84,1000.",
+    "pa_model_twice": "PA adaptatif : le même débit et la même accélération sont saisis deux fois.",
+    "pa_model_count": "Le PA adaptatif nécessite au moins 3 mesures.",
+    "pf_pa_overridden": "Votre PA mesuré est sans effet",
+    "pfw_pa_overridden": "Le profil utilise un Pressure Advance adaptatif avec un modèle que vous n’avez pas mesuré. OrcaSlicer l’applique à la place de votre PA {pa}. La correction désactive le modèle adaptatif.",
+    "q_overhangs_bridge_look": "À quoi ressemble le pont vu de dessous ?",
+    "a_overhangs_bridge_look_sag": "il s’affaisse",
+    "a_overhangs_bridge_look_gaps": "espaces entre les lignes",
+    "cn_bridge_flow_up": "Pas assez de matière sur les ponts",
+    "cn_bridge_density": "Lignes du pont trop espacées",
+    "w_bridge_flow_up": "Le débit des ponts est de {from}. Plus de matière ({to}) permet aux lignes de se toucher et de se souder.",
+    "w_bridge_density": "La densité des ponts est de {from}. À {to}, les lignes sont plus proches et se soudent mieux."
   },
   "labels": {
     "nozzle_temperature": "Température de la buse",
@@ -685,6 +710,9 @@
     "slow_down_min_speed": "Vitesse min. lors du ralentissement",
     "slow_down_for_layer_cooling": "Ralentir pour refroidir la couche",
     "fan_cooling_layer_time": "Seuil minimal du ventilateur – temps de couche",
-    "overhang_fan_threshold": "Seuil de ventilation des surplombs"
+    "overhang_fan_threshold": "Seuil de ventilation des surplombs",
+    "adaptive_pressure_advance": "Pressure Advance adaptatif",
+    "adaptive_pressure_advance_model": "Mesures du PA adaptatif",
+    "bridge_density": "Densité des ponts externes"
   }
 }

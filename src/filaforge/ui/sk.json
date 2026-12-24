@@ -589,7 +589,32 @@
     "pf_moves_rest": "Ostatné pohyby, pod 1% času ({n}): {names}",
     "pf_moves_sum": "špička {peak} z {lim} mm³/s, ofuk priemerne {fan}%",
     "pf_moves_marks": "Pruh prietoku: priemer, čiarka: p99, prerušovaná čiara: limit.",
-    "pf_moves_share": "Podiel času"
+    "pf_moves_share": "Podiel času",
+    "cal_order": "Poradie testov:",
+    "cal_all": "Všetky testy hotové:",
+    "cal_done": "Zmerané",
+    "cal_next": "Ďalší test",
+    "cal_later": "Neskôr",
+    "ap_title": "Adaptívne Pressure Advance (voliteľné)",
+    "ap_note": "Samostatné PA pre každý prietok a zrýchlenie. OrcaSlicer ho potom použije namiesto bežného PA. Vyžaduje Klipper z júla 2024 alebo novší, starší môže zanechať stopy na stenách.",
+    "ap_how": "OrcaSlicer → Kalibrácia → Pressure Advance → vzor (Pattern). Rýchlosti: {speeds}. Zrýchlenia: {accels}. Prietok je vytlačený na vzorke: ak sa líši od tabuľky, zadajte ho do poľa nižšie.",
+    "ap_from": "Body vybrané z naslicovanej tlače: {file} ({name}).",
+    "ap_default": "Toto sú východiskové body. Naslicujte model a FilaForge ich prispôsobí vašej tlači.",
+    "ap_flow": "Prietok",
+    "ap_model": "Model: PA, prietok, zrýchlenie (jedno meranie na riadok, aspoň 3)",
+    "ap_points": "merania: {n}",
+    "pa_model_line": "Adaptívne PA: každý riadok obsahuje PA, prietok a zrýchlenie, napr. 0.036,3.84,1000.",
+    "pa_model_twice": "Adaptívne PA: rovnaký prietok a zrýchlenie sú zadané dvakrát.",
+    "pa_model_count": "Adaptívne PA potrebuje aspoň 3 merania.",
+    "pf_pa_overridden": "Vaše zmerané PA sa nepoužije",
+    "pfw_pa_overridden": "Profil má zapnuté adaptívne Pressure Advance s modelom, ktorý ste nemerali. OrcaSlicer ho použije namiesto vášho PA {pa}. Oprava adaptívny model vypne.",
+    "q_overhangs_bridge_look": "Ako vyzerá most zospodu?",
+    "a_overhangs_bridge_look_sag": "prehýba sa",
+    "a_overhangs_bridge_look_gaps": "medzery medzi líniami",
+    "cn_bridge_flow_up": "Málo materiálu na mostoch",
+    "cn_bridge_density": "Línie mosta príliš ďaleko od seba",
+    "w_bridge_flow_up": "Prietok mostov je {from}. Viac materiálu ({to}) umožní líniám dotknúť sa a spojiť.",
+    "w_bridge_density": "Hustota mostov je {from}. Pri {to} ležia línie bližšie pri sebe a lepšie sa spoja."
   },
   "labels": {
     "nozzle_temperature": "Teplota trysky",
@@ -685,6 +710,9 @@
     "slow_down_min_speed": "Min. rýchlosť pri spomalení",
     "slow_down_for_layer_cooling": "Spomalenie pre chladenie vrstvy",
     "fan_cooling_layer_time": "Minimálny prah ventilátora – čas vrstvy",
-    "overhang_fan_threshold": "Prah ventilátora pre previsy"
+    "overhang_fan_threshold": "Prah ventilátora pre previsy",
+    "adaptive_pressure_advance": "Adaptívne Pressure Advance",
+    "adaptive_pressure_advance_model": "Merania adaptívneho PA",
+    "bridge_density": "Hustota vonkajších mostov"
   }
 }

@@ -363,6 +363,9 @@ window or in OrcaSlicer. You can then delete the `<OrcaSlicer data>/filaforge/` 
 7. After calibrating, enter the results in **Your measurements**. Or use **OrcaSlicer calibration**: pick the
    test, enter what you read from the print (such as the block's modifier or a height) and click **Put into
    measurements**. Then click **Save and recalculate**.
+   Above the measurements you see the test order and what is already measured. In **Adaptive pressure
+   advance** you can enter PA by flow and acceleration; FilaForge picks the points to measure from the last
+   sliced print.
 8. In **Print process for this filament** pick a process and a variant, click **Calculate**, then
    **Save process in OrcaSlicer**.
 
@@ -466,6 +469,10 @@ change and weekly, so a new OrcaSlicer that breaks the plugin shows up before us
 **Releasing**: raise `VERSION` in `src/filaforge/plugin.py`, push, then publish a release tagged `v<VERSION>` on
 GitHub. The *Build* workflow runs the tests, builds `filaforge_any.whl` and attaches it to the release. The *Publish to Orca Cloud* workflow sends the same version to Orca Cloud
 (the repository has to be connected in Orca Cloud: *Edit plugin → GitHub publishing*).
+
+**Test version**: set `VERSION` to, say, `1.3.0-beta.1` and publish the release with *Set as a pre-release*
+ticked. It gets the plugin file but does not go to Orca Cloud. Release the full version afterwards as a new
+release with its own tag: just unticking *pre-release* sends nothing.
 
 ## License
 

@@ -13,6 +13,8 @@ import hashlib
 import json
 import math
 
+from . import adaptive
+
 # OrcaSlicer filament keys the user tunes by hand, and the measurement each one is
 SYNC_KEYS = {
     "nozzle_temperature": "nozzle_temp", "hot_plate_temp": "bed_temp", "filament_flow_ratio": "flow_ratio",
@@ -193,7 +195,7 @@ def apply_values(preset, updates):
     out = dict(preset)
     for key, value in updates.items():
         text = ("%g" % value) if isinstance(value, (int, float)) else str(value)
-        out[key] = [text] * _count(out.get(key))
+        out[key] = [text] * (1 if key == adaptive.MODEL else _count(out.get(key)))
         if key == "pressure_advance":
             out["enable_pressure_advance"] = ["1" if number(value) else "0"] * _count(
                 out.get("enable_pressure_advance"))
@@ -204,6 +206,8 @@ def per_variant(key, old, before, after):
     """The values ([text]) of a setting old ("140,175" or a list: one per extruder variant) after a change of before
     to after, worked out for one of them: a speed, acceleration or flow of the others moves in proportion, another
     number by the same step. Where that says nothing (text, switches, before not among them) all get after."""
+    if key == adaptive.MODEL:               # its commas are the model's own
+        return [str(after)]
     values = [str(v) for v in old] if isinstance(old, (list, tuple)) else str(old if old is not None else "").split(",")
     values = [v.strip() for v in values]
     a, b, numbers = number(before), number(after), [number(v) for v in values]

@@ -368,6 +368,9 @@ w oknie **Zapisane** albo w Orce. Folder `<dane Orki>/filaforge/` możesz potem 
 7. Po kalibracji wpisz wyniki w **Twoje pomiary**. Możesz też użyć **Kalibracja w Orce**: wybierz test, wpisz to,
    co odczytałeś z wydruku (np. modyfikator bloku albo wysokość), i kliknij **Wstaw do pomiarów**. Na koniec
    kliknij **Zapisz pomiary i przelicz**.
+   Nad pomiarami widać kolejność testów i to, co już zmierzone. W **Adaptacyjne pressure advance** możesz
+   wpisać PA osobno dla przepływu i przyspieszenia, a punkty do zmierzenia FilaForge dobierze z ostatnio
+   pociętego wydruku.
 8. W **Proces druku dla tego filamentu** wybierz proces i wariant, kliknij **Przelicz**, a potem
    **Zapisz proces w Orce**.
 
@@ -471,6 +474,10 @@ niezauważenie.
 GitHubie wydanie z tagiem `v<VERSION>`. Workflow *Build* uruchomi testy, zbuduje `filaforge_any.whl`
 i dołączy go do wydania. Workflow *Publish to Orca Cloud* wyśle tę samą wersję do Orca Cloud
 (repozytorium musi być połączone w Orca Cloud: *Edit plugin → GitHub publishing*).
+
+**Wersja testowa**: ustaw `VERSION` np. na `1.3.0-beta.1` i opublikuj wydanie z zaznaczonym *Set as a
+pre-release*. Dostanie plik wtyczki, ale nie trafi do Orca Cloud. Pełną wersję wydaj potem jako nowe wydanie
+z własnym tagiem, bo samo odznaczenie *pre-release* niczego nie wysyła.
 
 ## Licencja
 

@@ -10,7 +10,7 @@ import json
 import os
 import time
 
-from . import files
+from . import adaptive, files
 from .text import brand_key, fold, same_words, split_material, tokens
 
 FILE = "measured.json"
@@ -23,7 +23,7 @@ LIMITS = {
 
 
 # measured on one nozzle, wrong on another: a 0.6 mm nozzle melts more per second, and pressure advance changes
-NOZZLE_KEYS = ("pressure_advance", "max_volumetric_speed")
+NOZZLE_KEYS = ("pressure_advance", "max_volumetric_speed", "pa_model")
 LEGACY_NOZZLE = "0.4"
 
 
@@ -72,10 +72,16 @@ def find_key(stored, identity):
 
 
 def check(values):
-    """{key: float} of the values that are known keys within their limits; raises ValueError otherwise."""
+    """{key: float} (pa_model: a list of points) of the values that are known keys within their limits; raises
+    ValueError otherwise."""
     out = {}
     for key, value in (values or {}).items():
-        if value in (None, ""):
+        if value in (None, "", []):
+            continue
+        if key == "pa_model":               # adaptive pressure advance: [[PA, flow, acceleration]]
+            points = adaptive.parse(value)
+            if points:
+                out[key] = points
             continue
         if key not in LIMITS:
             raise ValueError("unknown value: %s" % key)

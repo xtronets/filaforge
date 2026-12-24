@@ -15,13 +15,13 @@ import webbrowser
 
 import orca
 
-from .core import cooling, defects, files, gcode, journal, preflight, habits, history, measured, merge, process, research, review, spoolman, writer
+from .core import adaptive, cooling, defects, files, gcode, journal, preflight, habits, history, measured, merge, process, research, review, spoolman, writer
 from .core.net import Fetcher
 from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 UI_LANGUAGES = ("pl", "en", "de", "cs", "sk", "uk", "fr")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
@@ -804,7 +804,7 @@ def undo_fix(bundle, record):
             if key in previous:                 # from 1.1.1: exactly what the preset held, every variant's value
                 if previous[key] is None:
                     new.pop(key, None)
-                elif isinstance(data.get(key), list) and isinstance(previous[key], str):
+                elif isinstance(data.get(key), list) and isinstance(previous[key], str) and key not in writer.TEXT_KEYS:
                     new[key] = [v.strip() for v in previous[key].split(",")]
                 else:
                     new[key] = previous[key]
@@ -1537,7 +1537,9 @@ class Tab:
         values = {}
         for row in data.get("settings") or []:
             key, value = str(row.get("orca_key") or ""), str(row.get("value") or "").strip()
-            if key and value and (key in writer.NUMERIC_KEYS or key == "filament_notes"):
+            if key == adaptive.MODEL and value:
+                value = adaptive.text(adaptive.parse(value))
+            if key and value and (key == adaptive.MODEL or key in writer.NUMERIC_KEYS or key == "filament_notes"):
                 values[key] = value
         if "filament_type" not in base_config:
             values["filament_type"] = identity.material

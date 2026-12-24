@@ -7,6 +7,7 @@ plan uses, so the page applies it the same way (one change, into an FF preset, k
 Levels: "stop" (the print will fail or run out), "warn" (likely to show), "info" (worth knowing).
 """
 
+from . import adaptive
 from .gcode import FLOW_ROLES
 from .model import DECLARED
 from .review import APPLY_KEYS
@@ -354,6 +355,21 @@ def check(result, ctx):
     pa = result.setting("enable_pressure_advance", extruder)
     if mine.get("pressure_advance", 0) > 0 and str(pa).lower() in ("0", "false"):
         stale.append({"target": "filament", "key": "enable_pressure_advance", "before": "0", "after": "1"})
+    # adaptive PA: your model belongs in the preset; without one, somebody else's must not override your value
+    sliced_on = adaptive.is_on(result.setting(adaptive.SWITCH, extruder))
+    model = adaptive.safe(mine.get("pa_model"))
+    if model:
+        if str(pa).lower() in ("0", "false") and not any(c["key"] == "enable_pressure_advance" for c in stale):
+            stale.append({"target": "filament", "key": "enable_pressure_advance", "before": "0", "after": "1"})
+        if not sliced_on:
+            stale.append({"target": "filament", "key": adaptive.SWITCH, "before": "0", "after": "1"})
+        now = adaptive.safe(result.setting(adaptive.MODEL, extruder))
+        if now != model:
+            stale.append({"target": "filament", "key": adaptive.MODEL, "before": adaptive.text(now) if now else "0,0,0",
+                          "after": adaptive.text(model)})
+    elif sliced_on and mine.get("pressure_advance", 0) > 0:
+        out.append(_finding("pa_overridden", "warn", {"pa": _f(mine["pressure_advance"], 4)},
+                            [{"target": "filament", "key": adaptive.SWITCH, "before": "1", "after": "0"}]))
     if stale:
         out.append(_finding("profile_behind", "warn", {"n": str(len(stale)),
                                                        "keys": ", ".join(c["key"] for c in stale)}, stale))
@@ -443,4 +459,5 @@ def check(result, ctx):
     return {"findings": out, "time": total, "filament_g": total_grams, "filament_mm": mm, "peak_flow": round(peak, 2),
             "preset_mvs": preset_mvs, "measured_mvs": measured, "measured": mine, "layers": len(result.layers),
             "roles": {r: roles[r].as_dict() for r in FLOW_ROLES if r in roles},
-            "fan_roles": fan_roles(result, extruder), "fan_settings": fan_settings(result, extruder)}
+            "fan_roles": fan_roles(result, extruder), "fan_settings": fan_settings(result, extruder),
+            "pa_grid": adaptive.grid(result, extruder, [r for r in FLOW_ROLES if r not in BRIDGE_ROLES and r != "internal_bridge"])}

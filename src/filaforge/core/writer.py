@@ -13,7 +13,7 @@ import math
 import os
 import re
 
-from . import files
+from . import adaptive, files
 
 BUNDLE = "filaforge"
 BUNDLE_NAME = "FilaForge"
@@ -23,7 +23,8 @@ FLAT_SKIP = frozenset({"inherits", "compatible_printers", "compatible_printers_c
                        "filament_id", "name", "version", "from", "instantiation", "type", "setting_id",
                        "description", "url", "is_custom_defined", "renamed_from", "includes", "alias"})
 TEXT_KEYS = frozenset({"filament_notes", "filament_vendor", "filament_type", "filament_colour",
-                       "filament_settings_id", "compatible_printers", "filament_start_gcode", "filament_end_gcode"})
+                       "filament_settings_id", "compatible_printers", "filament_start_gcode", "filament_end_gcode",
+                       adaptive.MODEL})
 _NAME_BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
@@ -57,7 +58,7 @@ INT_KEYS = frozenset({"nozzle_temperature", "nozzle_temperature_initial_layer", 
                       "chamber_temperature", "overhang_fan_speed", "close_fan_the_first_x_layers",
                       "fan_min_speed", "fan_max_speed", "full_fan_speed_layer", "slow_down_layer_time",
                       "fan_cooling_layer_time", "additional_cooling_fan_speed"})
-BOOL_KEYS = frozenset({"enable_pressure_advance", "activate_chamber_temp_control"})
+BOOL_KEYS = frozenset({"enable_pressure_advance", adaptive.SWITCH, "activate_chamber_temp_control"})
 
 
 def config_value(key, value):
@@ -156,7 +157,7 @@ NUMERIC_KEYS = frozenset({"nozzle_temperature", "nozzle_temperature_initial_laye
                           "textured_plate_temp", "textured_plate_temp_initial_layer", "filament_density",
                           "filament_max_volumetric_speed", "fan_min_speed", "fan_max_speed",
                           "temperature_vitrification", "chamber_temperature", "filament_flow_ratio",
-                          "pressure_advance", "enable_pressure_advance", "filament_retraction_length",
+                          "pressure_advance", "enable_pressure_advance", adaptive.SWITCH, "filament_retraction_length",
                           "filament_retraction_speed", "overhang_fan_speed", "close_fan_the_first_x_layers",
                           "activate_chamber_temp_control", "full_fan_speed_layer", "slow_down_layer_time",
                           "fan_cooling_layer_time", "additional_cooling_fan_speed", "overhang_fan_threshold"})
