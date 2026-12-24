@@ -132,6 +132,53 @@ class PluginTests(unittest.TestCase):
         removed = self.last("saved", self.send(cmd="remove_preset", name=plan["name"]))
         self.assertEqual(len(removed["saved"]), 1)
 
+    def test_spooler_address_is_followed_not_copied(self):
+        folder = os.path.join(self.data, "orca_plugins")
+        os.makedirs(folder)
+
+        def spooler(url):
+            with open(os.path.join(folder, "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"config": [{"capability": "Spooler", "cap_config": {"spoolman_url": url}}]}, f)
+        spooler("http://old:7912")
+        # the page sends the address it shows with every save
+        reply = self.last("settings", self.send(cmd="settings", spoolman_url="http://old:7912", language="pl"))
+        self.assertEqual(reply["settings"]["spoolman_url"], "http://old:7912")
+        self.plugin.remember_origin("https://media.example.com/a.pdf")
+        spooler("http://new:7912")
+        self.assertEqual(self.plugin.read_settings()["spoolman_url"], "http://new:7912")
+        self.send(cmd="settings", spoolman_url="http://mine:7912")      # the user's own address wins
+        spooler("http://other:7912")
+        self.assertEqual(self.plugin.read_settings()["spoolman_url"], "http://mine:7912")
+
+    def test_fix_keeps_every_extruder_variant(self):
+        bundle = self.orca.host.preset_bundle()
+        bundle.prints.presets[0]._config["outer_wall_speed"] = "200,250"
+
+        def speed(name):
+            _, info = self.plugin.find_saved(bundle, name)
+            return self.plugin.read_json(info["file"]).get("outer_wall_speed")
+        for expected in ("150,188", "112,140"):      # a new copy of the system process, then FilaForge's own
+            plan = self.last("defect_plan", self.send(cmd="defect_plan", defect="ghosting"))
+            self.assertIn("outer_speed", [c["cause"] for c in plan["causes"]])
+            before = plan["info"]["process"]
+            done = self.last("defect_plan", self.send(cmd="defect_apply", defect="ghosting", cause="outer_speed"))
+            name = done["applied"]["process"]
+            self.assertEqual(speed(name), expected)
+            if not before.startswith("_local/"):
+                self.last("defect_plan", self.send(cmd="defect_outcome", id=done["applied"]["id"], outcome="same"))
+                self.assertEqual(speed(name), "200,250")
+                self.last("defect_plan", self.send(cmd="defect_apply", defect="ghosting", cause="outer_speed"))
+                full = "_local/filaforge/" + name
+                bundle.prints.selected = [p.name for p in bundle.prints.presets].index(full)
+            else:
+                self.last("defect_plan", self.send(cmd="defect_outcome", id=done["applied"]["id"], outcome="worse"))
+                self.assertEqual(speed(name), "150,188")
+
+    def test_process_plan_for_a_material_without_a_row(self):
+        plan = self.last("process_plan", self.send(cmd="process_plan", max_volumetric_speed=8,
+                                                   identity={"brand": "X", "material": "HIPS"}))
+        self.assertEqual((plan["material_class"], plan["warnings"]), ("HIPS", []))
+
     def test_process_plan_rejects_changed_printer(self):
         bundle = self.orca.host.preset_bundle()
         plan = self.last("process_plan", self.send(cmd="process_plan", identity={"brand": "Sunlu", "material": "PLA"},

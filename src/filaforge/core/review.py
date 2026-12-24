@@ -181,18 +181,50 @@ def run(ff_items, user_presets):
     return issues
 
 
+def _count(old):
+    """How many values (extruder variants) a setting holds: a list, or text such as "220,220"."""
+    if isinstance(old, (list, tuple)):
+        return max(1, len(old))
+    return len(old.split(",")) if isinstance(old, str) else 1
+
+
 def apply_values(preset, updates):
     """The preset (dict as written) with {orca key: number} set, each list keeping its length."""
     out = dict(preset)
     for key, value in updates.items():
         text = ("%g" % value) if isinstance(value, (int, float)) else str(value)
-        old = out.get(key)
-        out[key] = [text] * len(old) if isinstance(old, list) and old else [text]
+        out[key] = [text] * _count(out.get(key))
         if key == "pressure_advance":
-            old = out.get("enable_pressure_advance")
-            out["enable_pressure_advance"] = ["1" if number(value) else "0"] * (
-                len(old) if isinstance(old, list) and old else 1)
+            out["enable_pressure_advance"] = ["1" if number(value) else "0"] * _count(
+                out.get("enable_pressure_advance"))
     return out
+
+
+def per_variant(key, old, before, after):
+    """The values ([text]) of a setting old ("140,175" or a list: one per extruder variant) after a change of before
+    to after, worked out for one of them: a speed, acceleration or flow of the others moves in proportion, another
+    number by the same step. Where that says nothing (text, switches, before not among them) all get after."""
+    values = [str(v) for v in old] if isinstance(old, (list, tuple)) else str(old if old is not None else "").split(",")
+    values = [v.strip() for v in values]
+    a, b, numbers = number(before), number(after), [number(v) for v in values]
+    if len(set(values)) < 2 or a is None or b is None or None in numbers or not any(_same(n, a) for n in numbers):
+        return [str(after)] * max(1, len(values))
+    if {a, b, *numbers} <= {0.0, 1.0}:
+        return [str(after)] * len(values)
+
+    fan = "fan" in key
+    proportional = not fan and (key.endswith(("_speed", "_acceleration")) or key == "filament_max_volumetric_speed")
+    percent = fan or any(v.endswith("%") for v in values)
+
+    def moved(value, text):
+        if _same(value, a):
+            return str(after)
+        new = value * b / a if proportional and a else value + b - a
+        if percent:
+            new = min(100.0, new)
+        whole = value.is_integer() and a.is_integer() and b.is_integer()
+        return ("%d" % round(max(0.0, new)) if whole else "%g" % round(max(0.0, new), 4)) + ("%" if text.endswith("%") else "")
+    return [moved(n, v) for n, v in zip(numbers, values)]
 
 
 def measured_updates(measured):

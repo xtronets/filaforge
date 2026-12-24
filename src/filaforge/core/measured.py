@@ -11,7 +11,7 @@ import os
 import time
 
 from . import files
-from .text import brand_key, fold, split_material, tokens
+from .text import brand_key, fold, same_words, split_material, tokens
 
 FILE = "measured.json"
 # what the user can measure, with sane limits
@@ -58,6 +58,19 @@ def identity_key(identity):
     return "%s|%s|%s" % (brand_key(identity.brand), base.lower(), fold(product))
 
 
+def find_key(stored, identity):
+    """The key identity's values are stored under: its own, else one that spells the product another way ("PLA Plus"
+    for "PLA+", "HS" for "High Speed"), else its own (nothing stored yet)."""
+    def canonical(key):
+        head, _, product = key.rpartition("|")
+        return head, frozenset(same_words(product.split()))
+    key = identity_key(identity)
+    if key in stored:
+        return key
+    want = canonical(key)
+    return next((k for k in sorted(stored) if canonical(k) == want), key)
+
+
 def check(values):
     """{key: float} of the values that are known keys within their limits; raises ValueError otherwise."""
     out = {}
@@ -96,7 +109,7 @@ class Store:
 
     def get(self, identity, printer_model="", nozzle=None, printer_name=""):
         """Global values, then the exact model and the exact printer preset."""
-        sections = self._read()["filaments"].get(identity_key(identity)) or {}
+        sections = self.sections(identity)
         out = section_values(sections.get("*"), nozzle)
         for label in dict.fromkeys(filter(None, (fold(printer_model), fold(printer_name)))):
             for name, values in sections.items():
@@ -105,7 +118,8 @@ class Store:
         return out
 
     def sections(self, identity):
-        return self._read()["filaments"].get(identity_key(identity)) or {}
+        stored = self._read()["filaments"]
+        return stored.get(find_key(stored, identity)) or {}
 
     def set(self, identity, section, values, nozzle=None):
         """Replace the section's values for this nozzle: the values for every nozzle, and the nozzle's own
@@ -113,7 +127,8 @@ class Store:
         values = check(values)
         tag = nozzle_tag(nozzle) if nozzle is not None else ""
         data = self._read()
-        entry = data["filaments"].setdefault(identity_key(identity), {})
+        key = find_key(data["filaments"], identity)
+        entry = data["filaments"].setdefault(key, {})
         old = entry.get(section or "*") or {}
         per_nozzle = {k: dict(v) for k, v in (old.get("_nozzle") or {}).items() if isinstance(v, dict)}
         new = {k: v for k, v in values.items() if not (tag and k in NOZZLE_KEYS)}
@@ -130,6 +145,6 @@ class Store:
         else:
             entry.pop(section or "*", None)
         if not entry:
-            data["filaments"].pop(identity_key(identity), None)
+            data["filaments"].pop(key, None)
         self._write(data)
         return self.sections(identity)

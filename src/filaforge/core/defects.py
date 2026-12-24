@@ -49,7 +49,8 @@ ENCLOSED_MATERIALS = ("ABS", "ASA", "PC", "PA")
 HYGROSCOPIC = ("PETG", "PA", "TPU", "PC")
 # usual first-layer bed (°C), the most the bed should go, a part fan an enclosed material tolerates (%)
 BED_TYPICAL = {"PLA": 60, "SILK": 60, "CF": 60, "PETG": 75, "ABS": 100, "ASA": 100, "PC": 110, "PA": 90, "TPU": 50}
-BED_MAX = {"PLA": 65, "SILK": 65, "CF": 70, "PETG": 90, "ABS": 110, "ASA": 110, "PC": 120, "PA": 100, "TPU": 60}
+BED_MAX = {"PLA": 65, "SILK": 65, "CF": 70, "PETG": 90, "ABS": 110, "ASA": 110, "PC": 120, "PA": 100, "TPU": 60,
+           "PVA": 65}
 FAN_GENTLE = {"ABS": 40, "ASA": 40, "PC": 30, "PA": 40, "PETG": 60}
 DRYING = {"PLA": (50, 5), "SILK": (50, 5), "CF": (55, 6), "PETG": (65, 5), "ABS": (80, 4), "ASA": (80, 4),
           "PC": (90, 6), "PA": (85, 10), "TPU": (55, 6)}

@@ -5,8 +5,10 @@ line and the few lines after it, since data sheets are tables that a PDF reader 
 Whatever is found is "declared" by the maker; nothing is guessed here.
 """
 
+import html
 import io
 import re
+import urllib.parse
 
 from ..model import DECLARED, Observation, SourceReport
 from ..net import FetchError
@@ -65,9 +67,7 @@ def html_text(data):
     text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
     text = re.sub(r"(?i)<br\s*/?>|</(p|div|li|tr|h\d|td|th)>", "\n", text)
     text = re.sub(r"<[a-zA-Z/!][^<>]*>", " ", text)
-    text = re.sub(r"&nbsp;|&#160;", " ", text)
-    text = re.sub(r"&deg;", "°", text)
-    return re.sub(r"&[a-z]+;", " ", text)
+    return html.unescape(text).replace("\u00a0", " ")
 
 
 def normalise(text):
@@ -251,7 +251,10 @@ def from_bytes(data, label, url):
 
 def lookup(fetcher, url, label="Data sheet", cache_only=False):
     try:
-        data = fetcher.cached(url) if cache_only else fetcher.get(url, accept="application/pdf,text/html;q=0.8")
+        # an address of a PDF that answers with a web page (a login, an error) is not worth keeping
+        is_pdf = urllib.parse.urlsplit(url).path.lower().endswith(".pdf")
+        data = fetcher.cached(url) if cache_only else fetcher.get(
+            url, accept="application/pdf,text/html;q=0.8", valid=(lambda d: d[:5] == b"%PDF-") if is_pdf else None)
     except FetchError as error:
         return [], SourceReport("tds", False, 0, str(error), url)
     return from_bytes(data, label, url)

@@ -1,6 +1,7 @@
 """FilaForge's core: sources, merge, tested values, processes, bundle and Spoolman. No OrcaSlicer needed.
 Run: python3 -m unittest discover -s tests"""
 
+import io
 import json
 import os
 import shutil
@@ -8,7 +9,7 @@ import tempfile
 import unittest
 
 import helpers
-from filaforge.core import defects, habits, history, measured, merge, process, research, review, spoolman, writer
+from filaforge.core import defects, habits, history, measured, merge, net, process, research, review, spoolman, writer
 from filaforge.core.model import BASELINE, DECLARED, ESTIMATED, PRESET, TESTED, Identity, Observation
 from filaforge.core.net import CannedFetcher, FetchError
 from filaforge.core.sources import ofd, orca_presets, spoolmandb, tds
@@ -763,6 +764,66 @@ class NetTests(unittest.TestCase):
             self.assertEqual(f.json("https://x.test/a.json"), {"a": 1})     # stale copy when offline
             with self.assertRaises(FetchError):
                 f.get("http://x.test/plain")
+
+
+class Fixes111Tests(unittest.TestCase):
+    def test_unknown_material_gets_no_estimates(self):
+        for material in ("HIPS", "PP", "PVA", "PEEK", "PEI", "PVB"):
+            self.assertEqual(habits.material_class(material), material)
+            result = research.run(Identity("X", material, ""), [], CannedFetcher({}), use_online=False)
+            self.assertEqual([s for s in result["settings"] if "fan" in s["orca_key"]], [])
+        for material in ("PLA", "PLA+", "HTPLA", ""):
+            self.assertEqual(habits.material_class(material), "PLA")
+
+    def test_spellings_of_one_product(self):
+        for a, b in (("PLA+", "PLA Plus"), ("PLA+ 2.0", "PLA Plus 2.0"), ("High Speed PLA", "HS PLA")):
+            self.assertEqual(match_score(a, b, "PLA"), 1.0)
+            self.assertEqual(match_score(b, a, "PLA"), 1.0)
+        self.assertLess(match_score("PLA+", "PLA", "PLA"), 0.45)
+        self.assertLess(match_score("High Speed PLA", "Speed PLA", "PLA"), 0.45)
+
+    def test_measurements_are_found_under_the_other_spelling(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = measured.Store(folder)
+            plus, sign = Identity("Sunlu", "PLA", "PLA Plus"), Identity("Sunlu", "PLA", "PLA+")
+            store.set(plus, "*", {"flow_ratio": 0.97})
+            self.assertEqual(store.get(sign), {"flow_ratio": 0.97})
+            store.set(sign, "*", {"flow_ratio": 0.98})          # one entry, not a second one
+            self.assertEqual(store.get(plus), {"flow_ratio": 0.98})
+            self.assertEqual(store.get(Identity("Sunlu", "PLA", "")), {})
+            store.set(sign, "*", {})
+            self.assertEqual(store.sections(plus), {})
+
+    def test_bad_answer_is_not_cached(self):
+        answers = [b"<html>log in</html>", b'{"ok": 1}', b"<html>log in</html>"]
+
+        def opener(*a, **k):
+            return io.BytesIO(answers.pop(0))
+        with tempfile.TemporaryDirectory() as folder:
+            def reader(**k):
+                return net.Fetcher(folder, ttl=net.KEEP, opener=opener, **k)
+            with self.assertRaises(net.FetchError):
+                reader().json("https://x/y")
+            self.assertEqual(reader().json("https://x/y"), {"ok": 1})
+            self.assertEqual(reader(refresh=True).json("https://x/y"), {"ok": 1})     # the good copy stays
+            self.assertEqual(reader().json("https://x/y"), {"ok": 1})
+            self.assertEqual(answers, [])
+
+    def test_html_entities_in_a_data_sheet(self):
+        for page in ("190&ndash;220&deg;C", "190&#8211;220&#176;C", "190&nbsp;&#8451;&nbsp;-&nbsp;220&nbsp;&#8451;"):
+            obs, _ = tds.from_bytes(("<p>Printing temperature: %s</p>" % page).encode(), "x", "")
+            self.assertEqual([(o.key, o.value) for o in obs], [("nozzle_temp_range", (190.0, 220.0))])
+
+    def test_per_variant(self):
+        change = review.per_variant
+        self.assertEqual(change("outer_wall_speed", "140,175", "140", "105"), ["105", "131"])
+        self.assertEqual(change("nozzle_temperature", ["220", "250"], "220", "215"), ["215", "245"])
+        self.assertEqual(change("fan_max_speed", ["40", "90"], "40", "60"), ["60", "100"])
+        self.assertEqual(change("infill_wall_overlap", "15%,20%", "15%", "25%"), ["25%", "30%"])
+        self.assertEqual(change("reduce_crossing_wall", "0,1", "0", "1"), ["1", "1"])
+        self.assertEqual(change("filament_retraction_length", ["nil", "0.8"], "nil", "1"), ["1", "1"])
+        self.assertEqual(change("nozzle_temperature", "220,220", "220", "215"), ["215", "215"])
+        self.assertEqual(change("brim_type", None, "no_brim", "outer_only"), ["outer_only"])
 
 
 if __name__ == "__main__":

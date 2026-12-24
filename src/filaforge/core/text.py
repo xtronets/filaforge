@@ -47,6 +47,14 @@ def tokens(text):
     return [t for t in re.split(r"[^a-z0-9.+]+", text) if t and t != "."]
 
 
+def same_words(words):
+    """The set of words with the spellings of one thing made one: "plus" is "+", "high speed" is "hs"."""
+    out = {"+" if w == "plus" else w for w in words}
+    if {"high", "speed"} <= out:
+        out = (out - {"high", "speed"}) | {"hs"}
+    return out
+
+
 def split_material(material, product=""):
     """(base material, product words) of a Spoolman/user material such as "PLA+" or "Silk PLA"."""
     raw = re.sub(r"\s+", " ", str(material or "").strip().upper())
@@ -66,16 +74,15 @@ def match_score(query, name, material=""):
     The material word itself counts for nothing (every PLA is PLA); a distinct word on one side only
     (Silk, High Speed, 2.0, +) costs a lot, any other unmatched word a little."""
     mat = set(tokens(material))
-    q = [t for t in tokens(query) if t not in mat]
-    n = [t for t in tokens(name) if t not in mat]
-    if not q and not n:
+    qs = same_words(t for t in tokens(query) if t not in mat)
+    ns = same_words(t for t in tokens(name) if t not in mat)
+    if not qs and not ns:
         return 1.0
-    qs, ns = set(q), set(n)
     common = qs & ns
     only = (qs - ns) | (ns - qs)
     penalty = sum(0.45 if t in DISTINCT_WORDS else 0.15 for t in only)
     base = (2 * len(common)) / (len(qs) + len(ns)) if (qs or ns) else 1.0
-    if not q:   # nothing asked beyond the material: the plain product is the best fit
+    if not qs:   # nothing asked beyond the material: the plain product is the best fit
         if ns & DISTINCT_WORDS:
             return 0.0
         base = 1.0

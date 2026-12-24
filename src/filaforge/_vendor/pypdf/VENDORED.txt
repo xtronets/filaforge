@@ -1,1 +1,1 @@
-pypdf 5.4.0 from PyPI, imports rewritten to filaforge._vendor.pypdf
+pypdf 7.4.2 from PyPI, imports rewritten to filaforge._vendor.pypdf
