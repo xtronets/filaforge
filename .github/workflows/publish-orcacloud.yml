@@ -1,5 +1,5 @@
 # A published GitHub release becomes a new FilaForge version on Orca Cloud (the tag is the version, the release
-# notes the changelog). The repository must be connected in Orca Cloud: Edit plugin > GitHub publishing.
+# notes the changelog). A pre-release stays on GitHub: Orca Cloud would offer it to everyone as an update. The repository must be connected in Orca Cloud: Edit plugin > GitHub publishing.
 name: Publish to Orca Cloud
 
 on:
@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name }}

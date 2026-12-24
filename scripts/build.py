@@ -28,7 +28,7 @@ def record_line(name, data):
 
 def build():
     ver = version()
-    info = "filaforge-%s.dist-info" % ver
+    info = "filaforge-%s.dist-info" % ver.replace("-", "_")     # a "-" would end the version (1.2.0-beta.1)
     files = {}
     for path in sorted(SRC.rglob("*")):
         if path.is_dir() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):

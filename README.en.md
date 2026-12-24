@@ -470,6 +470,10 @@ change and weekly, so a new OrcaSlicer that breaks the plugin shows up before us
 GitHub. The *Build* workflow runs the tests, builds `filaforge_any.whl` and attaches it to the release. The *Publish to Orca Cloud* workflow sends the same version to Orca Cloud
 (the repository has to be connected in Orca Cloud: *Edit plugin → GitHub publishing*).
 
+**Test version**: set `VERSION` to, say, `1.3.0-beta.1` and publish the release with *Set as a pre-release*
+ticked. It gets the plugin file but does not go to Orca Cloud. Release the full version afterwards as a new
+release with its own tag: just unticking *pre-release* sends nothing.
+
 ## License
 
 [MIT](LICENSE) © xtronets. Data comes from Open Filament Database and SpoolmanDB (both MIT) and from

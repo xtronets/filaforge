@@ -475,6 +475,10 @@ GitHubie wydanie z tagiem `v<VERSION>`. Workflow *Build* uruchomi testy, zbuduje
 i dołączy go do wydania. Workflow *Publish to Orca Cloud* wyśle tę samą wersję do Orca Cloud
 (repozytorium musi być połączone w Orca Cloud: *Edit plugin → GitHub publishing*).
 
+**Wersja testowa**: ustaw `VERSION` np. na `1.3.0-beta.1` i opublikuj wydanie z zaznaczonym *Set as a
+pre-release*. Dostanie plik wtyczki, ale nie trafi do Orca Cloud. Pełną wersję wydaj potem jako nowe wydanie
+z własnym tagiem, bo samo odznaczenie *pre-release* niczego nie wysyła.
+
 ## Licencja
 
 [MIT](LICENSE) © xtronets. Dane pochodzą z Open Filament Database i SpoolmanDB (obie MIT) oraz z presetów
