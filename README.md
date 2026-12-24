@@ -368,6 +368,9 @@ w oknie **Zapisane** albo w Orce. Folder `<dane Orki>/filaforge/` możesz potem 
 7. Po kalibracji wpisz wyniki w **Twoje pomiary**. Możesz też użyć **Kalibracja w Orce**: wybierz test, wpisz to,
    co odczytałeś z wydruku (np. modyfikator bloku albo wysokość), i kliknij **Wstaw do pomiarów**. Na koniec
    kliknij **Zapisz pomiary i przelicz**.
+   Nad pomiarami widać kolejność testów i to, co już zmierzone. W **Adaptacyjne pressure advance** możesz
+   wpisać PA osobno dla przepływu i przyspieszenia, a punkty do zmierzenia FilaForge dobierze z ostatnio
+   pociętego wydruku.
 8. W **Proces druku dla tego filamentu** wybierz proces i wariant, kliknij **Przelicz**, a potem
    **Zapisz proces w Orce**.
 

@@ -174,6 +174,29 @@ class PluginTests(unittest.TestCase):
                 self.last("defect_plan", self.send(cmd="defect_outcome", id=done["applied"]["id"], outcome="worse"))
                 self.assertEqual(speed(name), "150,188")
 
+    def test_adaptive_pa_from_measurement_to_preset(self):
+        model = "0.04,3,1000\n0.035,8,1000\n0.03,8,5000"
+        ident = {"brand": "Sunlu", "material": "PLA+"}
+        bad = self.last("error", self.send(cmd="save_measured", identity=ident, section="Creality K1C",
+                                           values={"pa_model": "0.04,3,1000"}))
+        self.assertEqual(bad["message"], "pa_model_count")
+        self.send(cmd="save_measured", identity=ident, section="Creality K1C", values={"pa_model": model})
+        result = self.last("result", self.send(cmd="research", **ident))
+        saved = self.last("saved", self.send(cmd="make_preset", identity=result["identity"], base=result["base"]["name"],
+                                             settings=[s for s in result["settings"] if s["apply"]], name="A"))
+        preset = self.plugin.read_json(saved["path"])
+        self.assertEqual(preset["adaptive_pressure_advance_model"], [model])
+        self.assertEqual((preset["adaptive_pressure_advance"], preset["pressure_advance"]), (["1"], ["0.035"]))
+        # a plain measurement instead, over a base with somebody's model: the model is switched off
+        base = self.orca.host.preset_bundle().filaments.find_preset(result["base"]["name"])
+        base._config.update(adaptive_pressure_advance="1", adaptive_pressure_advance_model='"%s"' % model.replace("\n", "\\n"))
+        self.send(cmd="save_measured", identity=ident, section="Creality K1C", values={"pressure_advance": "0.05"})
+        result = self.last("result", self.send(cmd="research", **ident))
+        saved = self.last("saved", self.send(cmd="make_preset", identity=result["identity"], base=result["base"]["name"],
+                                             settings=[s for s in result["settings"] if s["apply"]], name="B"))
+        preset = self.plugin.read_json(saved["path"])
+        self.assertEqual((preset["adaptive_pressure_advance"], preset["pressure_advance"]), (["0"], ["0.05"]))
+
     def test_process_plan_for_a_material_without_a_row(self):
         plan = self.last("process_plan", self.send(cmd="process_plan", max_volumetric_speed=8,
                                                    identity={"brand": "X", "material": "HIPS"}))

@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import adaptive
 from .model import TESTED, Observation
 from .text import fold, number
 from .measured import LIMITS
@@ -164,10 +165,12 @@ def tested(filament, printer_name, printer_model=""):
     out = {}
     data = settings_of(filament) or {}
     pa_disabled = False
+    switch, model = None, None
     for name, section in sections_for(data, printer_name, printer_model):
         enabled = section.get("enable_pressure_advance")
         if isinstance(enabled, list):
             enabled = enabled[0] if enabled else None
+        switch, model = section.get(adaptive.SWITCH, switch), section.get(adaptive.MODEL, model)
         if enabled is not None:
             pa_disabled = str(enabled).strip().lower() in ("0", "false")
         for key, canonical in TESTED_KEYS.items():
@@ -183,6 +186,8 @@ def tested(filament, printer_name, printer_model=""):
             out[canonical] = (n, "Spoolman %s" % field)
     if pa_disabled:
         out.pop("pressure_advance", None)
+    elif adaptive.is_on(_text(switch)) and adaptive.safe(model):
+        out["pa_model"] = (adaptive.text(adaptive.safe(model)), "Spoolman orca_settings")
     return [Observation(k, v, TESTED, "spoolman", "%s: %s" % (filament.get("name") or "Spoolman", where), "", 1.0)
             for k, (v, where) in out.items()]
 

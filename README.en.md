@@ -363,6 +363,9 @@ window or in OrcaSlicer. You can then delete the `<OrcaSlicer data>/filaforge/` 
 7. After calibrating, enter the results in **Your measurements**. Or use **OrcaSlicer calibration**: pick the
    test, enter what you read from the print (such as the block's modifier or a height) and click **Put into
    measurements**. Then click **Save and recalculate**.
+   Above the measurements you see the test order and what is already measured. In **Adaptive pressure
+   advance** you can enter PA by flow and acceleration; FilaForge picks the points to measure from the last
+   sliced print.
 8. In **Print process for this filament** pick a process and a variant, click **Calculate**, then
    **Save process in OrcaSlicer**.
 

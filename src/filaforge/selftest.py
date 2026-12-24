@@ -182,6 +182,7 @@ def _flow(report, orca, plugin):
             report.step("review of a fresh preset", lambda: _review(page, tab, saved))
             report.step("remove_preset", lambda: _remove(orca, page, tab, saved))
             report.step("history restore", lambda: _restore(orca, page, tab, saved))
+        report.step("adaptive PA read back", lambda: _adaptive(orca, plugin, page, tab, result))
     report.step("defect plan (read only)", lambda: _defects(page, tab))
     if init and init.get("processes"):
         report.step("process plan/save/remove", lambda: _process(orca, page, tab, init, result))
@@ -224,6 +225,29 @@ def _make(orca, page, tab, result, name):
     _check(os.path.isfile(m["path"]), "preset file missing: %s" % m["path"])
     _check(_find(orca.host.preset_bundle().filaments, m["name"]), "OrcaSlicer did not load %s" % m["name"])
     return m["name"]
+
+
+def _adaptive(orca, plugin, page, tab, result):
+    """A measured adaptive PA model in a preset: OrcaSlicer must load it and give the same points back."""
+    from .core import adaptive
+    model = "0.04,3,1000\n0.035,8,1000\n0.03,8,5000"
+    rows = [r for r in result["rows"] if "pressure_advance" not in r["orca_key"]] + [
+        {"orca_key": "pressure_advance", "value": "0.035"}, {"orca_key": "enable_pressure_advance", "value": "1"},
+        {"orca_key": adaptive.SWITCH, "value": "1"}, {"orca_key": adaptive.MODEL, "value": model}]
+    m = page.ask(tab, "make_preset", "saved", identity=result["identity"], base=result["base"]["name"], settings=rows,
+                 name="FilaForge selftest adaptive")
+    _check(not m.get("left_out"), "OrcaSlicer refused %s" % m.get("left_out"))
+    bundle = orca.host.preset_bundle()
+    _check(_find(bundle.filaments, m["name"]), "OrcaSlicer did not load %s" % m["name"])
+    preset = plugin.loaded_preset(bundle.filaments, m["name"])
+    raw = preset.config_value(adaptive.MODEL)
+    _check(adaptive.is_on(preset.config_value(adaptive.SWITCH)), "adaptive PA is off after loading")
+    _check(adaptive.safe(raw) == adaptive.parse(model), "the model came back as %r" % raw)
+    process = bundle.prints.get_selected_preset()
+    density = process.config_value("bridge_density")
+    _check(density is not None, "no bridge_density in the process")
+    _remove(orca, page, tab, m["name"])
+    return {"model": str(raw), "bridge_density": str(density)}
 
 
 def _remove(orca, page, tab, name):

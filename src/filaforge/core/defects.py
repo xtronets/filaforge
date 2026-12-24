@@ -30,7 +30,7 @@ QUESTIONS = {
     "dimensions": [],
     "over_extrusion": [("how", ("all_big", "top_rough", "blobs"))],
     "under_extrusion": [("when", ("always", "fast", "later"))],
-    "overhangs": [("which", ("both", "bridges", "overhangs"))],
+    "overhangs": [("which", ("both", "bridges", "overhangs")), ("bridge_look", ("sag", "gaps"))],
     "warping": [("big", ("no", "yes")), ("cleaned", ("unknown", "no", "yes"))],
     "seam": [("look", ("line", "zits", "gap", "bump"))],
     "ghosting": [("axis", ("both", "one")), ("fast", ("no", "yes"))],
@@ -56,6 +56,7 @@ DRYING = {"PLA": (50, 5), "SILK": (50, 5), "CF": (55, 6), "PETG": (65, 5), "ABS"
           "PC": (90, 6), "PA": (85, 10), "TPU": (55, 6)}
 PLATE_KEYS = ("hot_plate_temp", "textured_plate_temp", "cool_plate_temp", "eng_plate_temp", "supertack_plate_temp",
               "textured_cool_plate_temp")
+BRIDGE_FLOW_MAX, BRIDGE_DENSITY_MAX = 1.5, 120.0        # as far as a fix goes when a bridge shows gaps
 LIMIT = -100           # score of a cause that was tried and didn't help
 
 
@@ -437,8 +438,21 @@ def overhangs(x, a):
                           "w_overhang_fan", {"from": _fmt(fan), "to": _fmt(new), "cls": x.cls,
                                              "enclosed_material": x.cls in ENCLOSED_MATERIALS}, changes))
     if which in ("bridges", "both"):
-        flow = x.p("bridge_flow")
-        if flow and flow > 0.8:
+        flow, gaps = x.p("bridge_flow"), a.get("bridge_look") == "gaps"
+        if flow and gaps:
+            # strands that don't touch need more plastic or less distance, the opposite of a sagging bridge
+            if flow < BRIDGE_FLOW_MAX:
+                new = round(min(BRIDGE_FLOW_MAX, flow + 0.1), 2)
+                out.append(_cause("bridge_flow_up", "change", 80 + (10 if which == "bridges" else 0), "w_bridge_flow_up",
+                                  {"from": _fmt(flow), "to": _fmt(new)},
+                                  [_change("process", "bridge_flow", _fmt(flow), _fmt(new))]))
+            density = _pct_value(x.proc.get("bridge_density"))
+            if density and density[1] and 50 <= density[0] < BRIDGE_DENSITY_MAX:
+                new = min(BRIDGE_DENSITY_MAX, density[0] + 10)
+                out.append(_cause("bridge_density", "change", 55 + (10 if which == "bridges" else 0), "w_bridge_density",
+                                  {"from": _fmt(density[0]) + "%", "to": _fmt(new) + "%"},
+                                  [_change("process", "bridge_density", _fmt(density[0]) + "%", _fmt(new) + "%")]))
+        elif flow and flow > 0.8:
             new = round(max(0.7, flow - 0.05), 2)
             out.append(_cause("bridge_flow", "change", 50 + (10 if which == "bridges" else 0), "w_bridge_flow",
                               {"from": _fmt(flow), "to": _fmt(new)},

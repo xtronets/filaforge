@@ -61,6 +61,18 @@ header .hb + .hb { margin-left: -4px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
 .brand img { width: 32px; height: 32px; margin: -6px 0; }
 .wordmark { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.steps button { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--soft); color: var(--fg); border: 1px solid var(--border); }
+.steps button.done { color: var(--muted); }
+.steps button.next { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.adaptive { margin-top: 12px; }
+.adaptive summary { cursor: pointer; font-weight: 600; }
+.adaptive .in { display: grid; gap: 8px; margin-top: 8px; }
+.adaptive table { border-collapse: collapse; width: auto; }
+.adaptive th, .adaptive td { padding: 3px 8px 3px 0; text-align: left; font-weight: 400; }
+.adaptive td input { width: 84px; text-align: right; font-family: var(--mono); }
+.adaptive textarea, td.val textarea { width: 100%; min-width: 170px; max-width: 320px; font-family: var(--mono); font-size: 11.5px; resize: vertical;
+  padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; }
 .wordmark b { font-weight: 800; background: linear-gradient(180deg, #f5841f, #c9331c); -webkit-background-clip: text;
               background-clip: text; color: transparent; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--soft);
@@ -467,6 +479,7 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
         <div class="note warn" id="m-target" hidden style="margin-bottom:10px"></div>
         <div class="note" data-t="measured_note" style="margin-bottom:10px"></div>
         <div class="note warn" id="m-nozzle" hidden style="margin-bottom:10px"></div>
+        <div class="steps" id="m-steps"></div>
         <div class="grid2" id="m-fields"></div>
         <div class="calib">
           <div class="row calib-head" style="gap:10px"><b data-t="calib_title"></b>
@@ -476,6 +489,13 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
           <div class="row" style="justify-content:flex-start;gap:12px"><span id="c-result" class="mono"></span>
             <button class="secondary fit" id="btn-c-use" data-t="calib_use"></button></div>
         </div>
+        <details class="adaptive" id="m-adaptive"><summary data-t="ap_title"></summary><div class="in">
+          <div class="note" data-t="ap_note"></div>
+          <div class="note" id="ap-how"></div>
+          <div id="ap-grid"></div>
+          <div class="field"><label for="ap-model" data-t="ap_model"></label>
+            <textarea id="ap-model" data-m="pa_model" rows="4" spellcheck="false" placeholder="0.036,3.84,1000"></textarea></div>
+        </div></details>
         <div class="actions" style="margin-top:12px"><button id="btn-save-measured" data-t="save_measured"></button>
           <span class="note" id="m-note"></span></div>
       </div>
@@ -612,6 +632,31 @@ dialog .foot { padding: 10px 16px; border-top: 1px solid var(--border); display:
 const BOOT = /*BOOT*/null || {version: 'dev', settings: {language: 'auto', spoolman_url: '', online: true}};
 const T = {
   pl: {
+    cal_order: "Kolejność testów:",
+    cal_all: "Wszystkie testy zrobione:",
+    cal_done: "Zmierzone",
+    cal_next: "Następny test",
+    cal_later: "Później",
+    ap_title: "Adaptacyjne pressure advance (opcjonalne)",
+    ap_note: "Osobne PA dla każdego przepływu i przyspieszenia. Orka używa go wtedy zamiast zwykłego PA. Potrzebny jest Klipper z lipca 2024 lub nowszy, na starszym mogą powstać ślady na ściankach.",
+    ap_how: "Orka → Kalibracja → Pressure advance → wzór (Pattern). Prędkości: {speeds}. Przyspieszenia: {accels}. Przepływ jest wydrukowany na próbce: gdy różni się od tabeli, wpisz go w polu poniżej.",
+    ap_from: "Punkty dobrane z pociętego wydruku: {file} ({name}).",
+    ap_default: "To punkty startowe. Potnij model, a FilaForge dobierze je do Twojego wydruku.",
+    ap_flow: "Przepływ",
+    ap_model: "Model: PA, przepływ, przyspieszenie (jeden pomiar w wierszu, co najmniej 3)",
+    ap_points: "pomiary: {n}",
+    pa_model_line: "Adaptacyjne PA: każdy wiersz to PA, przepływ i przyspieszenie, np. 0.036,3.84,1000.",
+    pa_model_twice: "Adaptacyjne PA: ten sam przepływ i przyspieszenie są wpisane dwa razy.",
+    pa_model_count: "Adaptacyjne PA potrzebuje co najmniej 3 pomiarów.",
+    pf_pa_overridden: "Twoje zmierzone PA nie działa",
+    pfw_pa_overridden: "Preset ma włączone adaptacyjne pressure advance z modelem, którego nie mierzyłeś. Orka używa go zamiast Twojego PA {pa}. Popraw wyłącza model adaptacyjny.",
+    q_overhangs_bridge_look: "Jak wygląda most od spodu?",
+    a_overhangs_bridge_look_sag: "zwisa",
+    a_overhangs_bridge_look_gaps: "szpary między liniami",
+    cn_bridge_flow_up: "Za mało materiału na mostach",
+    cn_bridge_density: "Linie mostu za daleko od siebie",
+    w_bridge_flow_up: "Mosty mają przepływ {from}. Więcej materiału ({to}) pozwala liniom się zetknąć i skleić.",
+    w_bridge_density: "Gęstość mostów to {from}. Przy {to} linie leżą bliżej siebie i lepiej się łączą.",
     language_auto: 'Automatycznie',
     df: 'Defekty', df_title: 'Defekty wydruku',
     df_note: 'Wybierz defekt. FilaForge sprawdzi filament i proces, którymi drukowałeś, i ułoży przyczyny od najbardziej prawdopodobnej. Twojego presetu nie zmienia: poprawia preset FF albo robi jego kopię FF.',
@@ -1013,6 +1058,31 @@ const T = {
     products_found: 'Producent ma w bazie {n} produktów – podpowiadam je w polu „Produkt”.', renamed: 'Ta nazwa była już zajęta przez preset dla innej drukarki, więc dopisałem model drukarki.', show_same: 'Pokaż też {n} ustawień takich jak w presecie bazowym', hide_same: 'Ukryj {n} ustawień takich jak w presecie bazowym', printer_none: 'Nie wybrano drukarki w Orce', layer: 'warstwa {h} mm'
   },
   en: {
+    cal_order: "Test order:",
+    cal_all: "All tests done:",
+    cal_done: "Measured",
+    cal_next: "Next test",
+    cal_later: "Later",
+    ap_title: "Adaptive pressure advance (optional)",
+    ap_note: "A separate PA for each flow and acceleration. OrcaSlicer then uses it instead of the plain PA. It needs Klipper from July 2024 or later; an older one can leave marks on the walls.",
+    ap_how: "OrcaSlicer → Calibration → Pressure advance → Pattern. Speeds: {speeds}. Accelerations: {accels}. The flow is printed on the sample: where it differs from the table, enter it in the field below.",
+    ap_from: "Points taken from the sliced print: {file} ({name}).",
+    ap_default: "These are starting points. Slice a model and FilaForge fits them to your print.",
+    ap_flow: "Flow",
+    ap_model: "Model: PA, flow, acceleration (one measurement per line, at least 3)",
+    ap_points: "{n} measurements",
+    pa_model_line: "Adaptive PA: every line is PA, flow and acceleration, such as 0.036,3.84,1000.",
+    pa_model_twice: "Adaptive PA: the same flow and acceleration are entered twice.",
+    pa_model_count: "Adaptive PA needs at least 3 measurements.",
+    pf_pa_overridden: "Your measured PA has no effect",
+    pfw_pa_overridden: "The preset has adaptive pressure advance on, with a model you did not measure. OrcaSlicer uses it instead of your PA {pa}. Fix turns the adaptive model off.",
+    q_overhangs_bridge_look: "What does the bridge look like from below?",
+    a_overhangs_bridge_look_sag: "it sags",
+    a_overhangs_bridge_look_gaps: "gaps between the lines",
+    cn_bridge_flow_up: "Too little material on bridges",
+    cn_bridge_density: "Bridge lines too far apart",
+    w_bridge_flow_up: "Bridge flow is {from}. More material ({to}) lets the lines touch and bond.",
+    w_bridge_density: "Bridge density is {from}. At {to} the lines lie closer together and bond better.",
     language_auto: 'Automatic',
     df: 'Defects', df_title: 'Print defects',
     df_note: 'Pick the defect. FilaForge checks the filament and process you printed with and lists the causes, likeliest first. Your own preset is never changed: the fix goes into the FF preset or a new FF copy.',
@@ -1415,7 +1485,8 @@ const T = {
   }
 };
 const KEY_LABELS = {
-  pl: { nozzle_temperature: 'Temperatura dyszy', nozzle_temperature_initial_layer: 'Dysza – pierwsza warstwa', nozzle_temperature_range_low: 'Zakres dyszy od',
+  pl: { adaptive_pressure_advance: "Adaptacyjne pressure advance", adaptive_pressure_advance_model: "Pomiary adaptacyjnego PA", bridge_density: "Gęstość mostów zewnętrznych",
+        nozzle_temperature: 'Temperatura dyszy', nozzle_temperature_initial_layer: 'Dysza – pierwsza warstwa', nozzle_temperature_range_low: 'Zakres dyszy od',
         nozzle_temperature_range_high: 'Zakres dyszy do', hot_plate_temp: 'Stół (gładki PEI)', hot_plate_temp_initial_layer: 'Stół gładki – 1. warstwa',
         textured_plate_temp: 'Stół (teksturowany PEI)', textured_plate_temp_initial_layer: 'Stół teksturowany – 1. warstwa', filament_density: 'Gęstość',
         filament_max_volumetric_speed: 'Maks. przepływ', fan_min_speed: 'Wentylator min.', fan_max_speed: 'Wentylator maks.', temperature_vitrification: 'Temp. mięknięcia',
@@ -1429,7 +1500,8 @@ const KEY_LABELS = {
         small_perimeter_speed: 'Małe obwody', scarf_joint_speed: 'Szew skośny (scarf)', support_interface_speed: 'Styk podpór', bridge_speed: 'Mosty', internal_bridge_speed: 'Mosty wewnętrzne', skirt_speed: 'Skirt',
         default_acceleration: 'Przyspieszenie domyślne', outer_wall_acceleration: 'Przysp. ściany zewn.', inner_wall_acceleration: 'Przysp. ścian wewn.', top_surface_acceleration: 'Przysp. powierzchni górnej',
         sparse_infill_acceleration: 'Przysp. wypełnienia', internal_solid_infill_acceleration: 'Przysp. wypełnienia pełnego', bridge_acceleration: 'Przysp. mostów', initial_layer_acceleration: 'Przysp. 1. warstwy', travel_acceleration: 'Przysp. przejazdów' },
-  en: { nozzle_temperature: 'Nozzle temperature', nozzle_temperature_initial_layer: 'Nozzle – first layer', nozzle_temperature_range_low: 'Nozzle range from',
+  en: { adaptive_pressure_advance: "Adaptive pressure advance", adaptive_pressure_advance_model: "Adaptive PA measurements", bridge_density: "External bridge density",
+        nozzle_temperature: 'Nozzle temperature', nozzle_temperature_initial_layer: 'Nozzle – first layer', nozzle_temperature_range_low: 'Nozzle range from',
         nozzle_temperature_range_high: 'Nozzle range to', hot_plate_temp: 'Bed (smooth PEI)', hot_plate_temp_initial_layer: 'Smooth bed – first layer',
         textured_plate_temp: 'Bed (textured PEI)', textured_plate_temp_initial_layer: 'Textured bed – first layer', filament_density: 'Density',
         filament_max_volumetric_speed: 'Max volumetric speed', fan_min_speed: 'Fan min', fan_max_speed: 'Fan max', temperature_vitrification: 'Softening temperature',
@@ -1554,6 +1626,8 @@ const MSG_PL = [[/\(match (\d+)%\)/, '(zgodność $1%)'], [/^(\d+) values from t
   [/^Your OrcaSlicer preset/, 'Twój preset Orki'], [/^OrcaSlicer preset/, 'Preset Orki'], [/^Data sheet/, 'Karta techniczna'],
   [/^Your measurement \(FilaForge\)/, 'Twój pomiar (FilaForge)'],
   [/^FilaForge: (\S+) habits$/, 'FilaForge: zwyczaje $1'], [/^rule of thumb for (\S+) \(Settings → Materials\)$/, 'reguła z doświadczenia dla $1 (okno „Materiały”)'],
+  [/^the base preset's adaptive model would override your measured PA$/, 'model adaptacyjny z presetu bazowego zastąpiłby Twoje zmierzone PA'],
+  [/^middle of your adaptive PA measurements$/, 'środek Twoich pomiarów adaptacyjnego PA'],
   [/^the printer heats its chamber$/, 'drukarka grzeje komorę'],
   [/^first layer: nozzle \+5 °C, within the maker's range$/, 'pierwsza warstwa: dysza +5 °C, w zakresie producenta'], [/^as tested$/, 'jak zmierzono'],
   [/^data sheet band (\S+)-(\S+) °C for print speeds up to (\S+) mm\/s$/, 'zakres z karty $1–$2 °C dla prędkości do $3 mm/s'],
@@ -1619,10 +1693,13 @@ function renderResult() {
     if (s.same_as_base && !s.apply && !S.showSame) return '';
     const unit = UNITS[s.orca_key] || '';
     const wide = s.orca_key === 'filament_notes';
+    const field = s.orca_key === 'adaptive_pressure_advance_model'
+      ? `<textarea data-val="${i}" rows="3" spellcheck="false">${esc(s.value)}</textarea>`
+      : `<input data-val="${i}" class="${wide ? 'wide' : ''}" value="${esc(s.value)}">`;
     return `<tr data-i="${i}" class="${s.apply ? '' : 'off'}">
       <td><input type="checkbox" data-apply="${i}" ${s.apply ? 'checked' : ''} title="${esc(t('apply_tip'))}"></td>
       <td>${esc(label(s.orca_key))}<div class="mono muted">${esc(s.orca_key)}</div></td>
-      <td class="val"><input data-val="${i}" class="${wide ? 'wide' : ''}" value="${esc(s.value)}"> <span class="muted small">${esc(unit)}</span>
+      <td class="val">${field} <span class="muted small">${esc(unit)}</span>
         ${s.same_as_base ? `<div class="why">${esc(t('same'))}</div>` : (s.note ? `<div class="why">${esc(sourceMsg(s.note))}</div>` : '')}</td>
       <td>${kindBadge(s.kind)} ${conf(s.confidence)}</td>
       <td>${altsFor(s.from)}</td></tr>`;
@@ -1657,7 +1734,7 @@ function renderMeasured(sections) {
   fillMeasured();
   renderCalib();
 }
-const NOZZLE_KEYS = ['pressure_advance', 'max_volumetric_speed'];
+const NOZZLE_KEYS = ['pressure_advance', 'max_volumetric_speed', 'pa_model'];
 function printerNozzle() {
   const n = parseFloat(S.printer && S.printer.nozzle);
   return n > 0 ? String(Math.round(n * 100) / 100) : '0.4';
@@ -1688,12 +1765,62 @@ function fillMeasured() {
   const tag = nozzleTag();
   $('m-fields').innerHTML = MEASURE.map(([k, orcaKey, step]) => `<div class="field"><label>${esc(label(orcaKey))}${UNITS[orcaKey] ? ' (' + UNITS[orcaKey] + ')' : ''}${NOZZLE_KEYS.includes(k) ? ' · ' + esc(t('per_nozzle', {n: tag})) : ''}</label>
     <input type="number" step="${step}" data-m="${k}" value="${values[k] != null ? esc(values[k]) : ''}"></div>`).join('');
+  $('ap-model').value = (values.pa_model || []).map(row => row.join(',')).join('\n');
+  $('m-adaptive').open = $('m-adaptive').open || !!values.pa_model;
+  renderSteps();
+  renderAdaptive();
   const notes = [];
   if (tag !== printerNozzle()) notes.push(t('nozzle_not_orca', {n: tag, orca: printerNozzle()}));
   if (tag !== '0.4') notes.push(t('nozzle_other', {n: tag}));
   $('m-nozzle').hidden = !notes.length;
   $('m-nozzle').textContent = notes.join(' ');
 }
+
+// the tests in the order OrcaSlicer's calibration guide gives; done: measured for this printer and nozzle
+const STEPS = [['nozzle_temp', 'temp'], ['max_volumetric_speed', 'max_flow'], ['pressure_advance', 'pa'], ['flow_ratio', 'flow_yolo'],
+  ['retraction_length', 'retraction']];
+function renderSteps() {
+  const have = Object.assign({}, sectionValues(S.measured['*']), sectionValues(S.measured[S.printer && S.printer.model]));
+  const picks = (S.result && nozzleTag() === printerNozzle() && S.result.picks) || {};
+  const done = k => have[k] != null || (k === 'pressure_advance' && have.pa_model) || (picks[k] && picks[k].kind === 'tested');
+  const next = STEPS.find(([k]) => !done(k));
+  $('m-steps').innerHTML = `<span class="small muted">${esc(t(next ? 'cal_order' : 'cal_all'))}</span>` + STEPS.map(([k, test], i) =>
+    `<button type="button" data-step="${test}" class="${done(k) ? 'done' : next && next[0] === k ? 'next' : ''}" title="${esc(t(done(k) ? 'cal_done' : next[0] === k ? 'cal_next' : 'cal_later'))}">${done(k) ? '✓' : i + 1 + '.'} ${esc(label(MEASURE.find(m => m[0] === k)[1]))}</button>`).join('');
+}
+// adaptive PA: the points to measure come from the last sliced G-code (flows and accelerations it really uses), else
+// OrcaSlicer's own starting grid on a line of this nozzle
+function adaptiveGrid() {
+  const r = pfCurrent();
+  if (r && r.pa_grid && String(Math.round(r.nozzle * 100) / 100) === nozzleTag()) return Object.assign({file: r.file, filament: r.filament_label}, r.pa_grid);
+  const n = parseFloat(nozzleTag()), w = n * 1.125, h = n / 2, area = h * (w - h * (1 - Math.PI / 4)), speeds = [50, 100, 200];
+  return {speeds, flows: speeds.map(v => Math.round(v * area * 100) / 100), accels: [1000, 2000, 4000]};
+}
+function adaptiveRows() {
+  return $('ap-model').value.split('\n').map(line => line.split(/[,;]/).map(v => v.trim())).filter(row => row.length === 3);
+}
+function renderAdaptive() {
+  const g = S.apGrid = adaptiveGrid(), rows = adaptiveRows();
+  const value = (f, a) => (rows.find(row => +row[1] === f && +row[2] === a) || [''])[0];
+  $('ap-how').textContent = t('ap_how', {speeds: g.speeds.join(', '), accels: g.accels.join(', ')}) + ' ' +
+    (g.file ? t('ap_from', {file: g.file, name: g.filament || '–'}) : t('ap_default'));
+  $('ap-grid').innerHTML = `<table><tr><th>${esc(t('ap_flow'))}</th>${g.accels.map(a => `<th>${a} mm/s²</th>`).join('')}</tr>${g.flows.map((f, i) =>
+    `<tr><td>${esc(fmtNum(f))} mm³/s <span class="muted small">(${g.speeds[i]} mm/s)</span></td>${g.accels.map(a =>
+      `<td><input type="number" step="0.001" min="0" max="2" data-pa-flow="${f}" data-pa-accel="${a}" value="${esc(value(f, a))}" aria-label="PA, ${f} mm³/s, ${a} mm/s²"></td>`).join('')}</tr>`).join('')}</table>`;
+}
+$('ap-grid').addEventListener('input', () => {
+  const cells = Array.from(document.querySelectorAll('[data-pa-flow]'));
+  const mine = row => cells.some(c => +c.dataset.paFlow === +row[1] && +c.dataset.paAccel === +row[2]);
+  const rows = adaptiveRows().filter(row => !mine(row)).concat(cells.filter(c => c.value !== '').map(c => [c.value, c.dataset.paFlow, c.dataset.paAccel]));
+  $('ap-model').value = rows.sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(row => row.join(',')).join('\n');
+});
+$('ap-model').addEventListener('input', renderAdaptive);
+$('m-steps').addEventListener('click', e => {
+  const b = e.target.closest('[data-step]');
+  if (!b) return;
+  $('c-test').value = b.dataset.step;
+  renderCalib();
+  $('c-test').scrollIntoView({behavior: 'smooth', block: 'center'});
+});
 
 // ---------- calibration helper: an OrcaSlicer test's result to a measured value
 const CALIB = {
@@ -1902,6 +2029,7 @@ function dfVars(v) {
 }
 function dfValue(v) {
   if (v === 'nil' || v === '') return t('df_from_printer');
+  if (/^[\d.]+,[\d.]+,[\d.]+(\n|$)/.test(String(v))) return v === '0,0,0' ? '–' : t('ap_points', {n: String(v).split('\n').length});
   return /^-?\d+(\.\d+)?%?$/.test(String(v)) && L !== 'en' ? String(v).replace('.', ',') : String(v);
 }
 function renderDefectPending() {
@@ -2550,7 +2678,7 @@ const PF_ICONS = {
   lv_info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.3"/>',
   ok: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
 };
-const PF_TOPIC = {profile_behind: 'target', flow_over_measured: 'gauge', flow_at_limit: 'gauge', spool_short: 'spool', spool_tight: 'spool',
+const PF_TOPIC = {profile_behind: 'target', pa_overridden: 'target', flow_over_measured: 'gauge', flow_at_limit: 'gauge', spool_short: 'spool', spool_tight: 'spool',
   retractions: 'string', warp_brim: 'corner', short_layers: 'layers', bridge_fan_low: 'fan', fan_warping: 'fan', fan_threshold: 'fan',
   overhang_threshold: 'fan', journal_risk: 'book', shared_temps: 'thermo'};
 function pfIco(name) { return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${PF_ICONS[name] || PF_ICONS.lv_info}</svg>`; }
@@ -2943,6 +3071,7 @@ function onMessage(m) {
       if (PF.preview && (!m.report || PF.preview.generation !== m.report.generation)) PF.preview = null;
       pfBadge();
       if ($('dlg-preflight').open) renderPreflight();
+      if (!$('card-measured').hidden && !$('ap-grid').contains(document.activeElement)) renderAdaptive();
       break;
     case 'preflight_preview':
       PF.busy = false;

@@ -589,7 +589,32 @@
     "pf_moves_rest": "Weitere Bewegungen, unter 1% der Zeit ({n}): {names}",
     "pf_moves_sum": "Spitze {peak} von {lim} mm³/s, Lüfter im Mittel {fan}%",
     "pf_moves_marks": "Flussbalken: Mittel, Strich: p99, gestrichelte Linie: Grenze.",
-    "pf_moves_share": "Zeitanteil"
+    "pf_moves_share": "Zeitanteil",
+    "cal_order": "Testreihenfolge:",
+    "cal_all": "Alle Tests erledigt:",
+    "cal_done": "Gemessen",
+    "cal_next": "Nächster Test",
+    "cal_later": "Später",
+    "ap_title": "Adaptives Pressure Advance (optional)",
+    "ap_note": "Ein eigenes PA für jeden Durchfluss und jede Beschleunigung. OrcaSlicer nutzt es dann statt des normalen PA. Nötig ist Klipper ab Juli 2024; ältere Versionen können Spuren an den Wänden hinterlassen.",
+    "ap_how": "OrcaSlicer → Kalibrierung → Pressure Advance → Muster (Pattern). Geschwindigkeiten: {speeds}. Beschleunigungen: {accels}. Der Durchfluss steht auf dem Teststück: Weicht er von der Tabelle ab, trage ihn unten ein.",
+    "ap_from": "Punkte aus dem geslicten Druck: {file} ({name}).",
+    "ap_default": "Das sind Startpunkte. Slice ein Modell, dann passt FilaForge sie an deinen Druck an.",
+    "ap_flow": "Durchfluss",
+    "ap_model": "Modell: PA, Durchfluss, Beschleunigung (eine Messung pro Zeile, mindestens 3)",
+    "ap_points": "{n} Messungen",
+    "pa_model_line": "Adaptives PA: Jede Zeile enthält PA, Durchfluss und Beschleunigung, z. B. 0.036,3.84,1000.",
+    "pa_model_twice": "Adaptives PA: Derselbe Durchfluss mit derselben Beschleunigung ist doppelt eingetragen.",
+    "pa_model_count": "Adaptives PA braucht mindestens 3 Messungen.",
+    "pf_pa_overridden": "Dein gemessenes PA wirkt nicht",
+    "pfw_pa_overridden": "Im Profil ist adaptives Pressure Advance aktiv, mit einem Modell, das du nicht gemessen hast. OrcaSlicer nutzt es statt deines PA {pa}. „Korrigieren“ schaltet das adaptive Modell aus.",
+    "q_overhangs_bridge_look": "Wie sieht die Brücke von unten aus?",
+    "a_overhangs_bridge_look_sag": "hängt durch",
+    "a_overhangs_bridge_look_gaps": "Lücken zwischen den Linien",
+    "cn_bridge_flow_up": "Zu wenig Material auf Brücken",
+    "cn_bridge_density": "Brückenlinien zu weit auseinander",
+    "w_bridge_flow_up": "Der Brückendurchfluss ist {from}. Mehr Material ({to}) lässt die Linien sich berühren und verbinden.",
+    "w_bridge_density": "Die Brückendichte ist {from}. Bei {to} liegen die Linien enger und verbinden sich besser."
   },
   "labels": {
     "nozzle_temperature": "Düsentemperatur",
@@ -685,6 +710,9 @@
     "slow_down_min_speed": "Min. Geschwindigkeit beim Verlangsamen",
     "slow_down_for_layer_cooling": "Verlangsamen für Schichtkühlung",
     "fan_cooling_layer_time": "Minimale Lüfterschwelle – Schichtzeit",
-    "overhang_fan_threshold": "Überhang-Lüfterschwelle"
+    "overhang_fan_threshold": "Überhang-Lüfterschwelle",
+    "adaptive_pressure_advance": "Adaptives Pressure Advance",
+    "adaptive_pressure_advance_model": "Messungen für adaptives PA",
+    "bridge_density": "Dichte externer Brücken"
   }
 }
