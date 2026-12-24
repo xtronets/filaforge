@@ -120,7 +120,7 @@ def install(filament_presets, user_file=""):
         "layer_height": "0.2", "initial_layer_print_height": "0.2", "line_width": "0.42", "outer_wall_line_width": "0.42",
         "inner_wall_line_width": "0.45", "sparse_infill_line_width": "0.45", "outer_wall_speed": "200",
         "inner_wall_speed": "300", "sparse_infill_speed": "270", "top_surface_speed": "200", "bridge_speed": "25",
-        "internal_bridge_speed": "150%", "outer_wall_acceleration": "3000", "bridge_acceleration": "50%",
+        "internal_bridge_speed": "150%", "bridge_density": "100%", "outer_wall_acceleration": "3000", "bridge_acceleration": "50%",
         "default_acceleration": "10000"})
     user = Preset("My process", {"layer_height": "0.2"}, system=False, file=user_file)
     printers = Collection([Preset("Creality K1C 0.4 nozzle", {"printer_model": "Creality K1C"})])
