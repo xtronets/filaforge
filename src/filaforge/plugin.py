@@ -16,13 +16,12 @@ import webbrowser
 import orca
 
 from .core import cooling, defects, files, gcode, journal, preflight, habits, history, measured, merge, process, research, review, spoolman, writer
-from .core.model import Identity
 from .core.net import Fetcher
 from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 UI_LANGUAGES = ("pl", "en", "de", "cs", "sk", "uk", "fr")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
@@ -61,27 +60,37 @@ DEFAULTS = {"spoolman_url": "", "language": "auto", "online": True, "origins": [
 OPTIONS = ("check_cooling", "print_journal")     # optional features, off until switched on in the settings
 
 
-def read_settings():
+def _stored_settings():
+    """settings.json over the defaults: only what the user set, without Spooler's Spoolman address."""
     try:
         with open(os.path.join(own_dir(), "settings.json"), encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
         data = {}
     out = dict(DEFAULTS)
     out.update({k: v for k, v in data.items() if k in DEFAULTS})
     out["habits"] = habits.clean_overrides(out.get("habits"))
     if not isinstance(out.get("enclosed_printers"), list):
         out["enclosed_printers"] = []
+    return out
+
+
+def read_settings():
+    out = _stored_settings()
     if not out["spoolman_url"]:
         out["spoolman_url"] = spooler_spoolman_url()
     return out
 
 
 def write_settings(changes):
-    current = read_settings()
+    current = _stored_settings()
     current.update({k: v for k, v in changes.items() if k in DEFAULTS})
+    if current["spoolman_url"] and current["spoolman_url"] == spooler_spoolman_url():
+        current["spoolman_url"] = ""        # Spooler's own: follow it when it changes there, don't keep a copy
     files.write_json(os.path.join(own_dir(), "settings.json"), current, indent=1)
-    return current
+    return read_settings()
 
 
 SPOOL_ASSIGNMENTS = "spool_assignments.json"
@@ -676,37 +685,48 @@ def free_name(bundle, name):
 
 def write_fix(bundle, info, chosen, proc_preset, changes, reason="defect"):
     """Write {target, key, after} changes: into FilaForge's own preset (its history keeps the old one), or into a
-    new FilaForge copy of the user's preset, which stays as it was. Returns {"filament", "process", "created"}."""
+    new FilaForge copy of the user's preset, which stays as it was. Returns {"filament", "process", "created",
+    "previous": {target: {key: the value before as the preset held it, None when it didn't}}}."""
     reload_fn = orca.host.preset.bundles.reload_local
-    out = {"filament": None, "process": None, "created": []}
+    out = {"filament": None, "process": None, "created": [], "previous": {}}
     for target in ("filament", "process"):
         mine = {c["key"]: c["after"] for c in changes if c["target"] == target}
         if not mine:
             continue
+        before = {c["key"]: c.get("before") for c in changes if c["target"] == target}
         preset = chosen if target == "filament" else proc_preset
         if preset is None:
             raise ValueError("defect_no_process")
         name = str(preset.name)
+        config = _config(preset)
+
+        def fixed(data):
+            """data's (or, for a key it only inherits, the loaded preset's) values after the changes, every
+            extruder variant's kept apart."""
+            return {k: review.per_variant(k, data[k] if k in data else config.get(k), before[k], v)
+                    for k, v in mine.items()}
         if name.startswith(FF_PREFIX):
             bare = name[len(FF_PREFIX):]
             ff, meta = find_saved(bundle, bare)
             data = read_json(meta["file"])
+            out["previous"][target] = {k: data.get(k) for k in mine}
             if target == "filament":
-                new = review.apply_values(data, mine)
+                new = dict(review.apply_values(data, mine), **fixed(data))
                 ff.save(new, reload_fn, dict(Tab._meta(meta), written=review.tuned(new)), reason)
             else:
                 new = dict(data)
-                for key, value in mine.items():
-                    new[key] = [value] if isinstance(data.get(key), list) else value
+                for key, values in fixed(data).items():
+                    new[key] = values if isinstance(data.get(key), list) else ",".join(values)
                 ff.save(new, reload_fn, Tab._meta(meta), reason)
             out[target] = bare
             continue
         ident = research.identity_from(info["identity"])
-        config = _config(preset)
+        out["previous"][target] = {k: config.get(k) for k in mine}
         if target == "filament":
             new_name = free_name(bundle, writer.safe_name(writer.with_marker(orca_presets.bare_name(name))))
             new = writer.filament_preset(new_name, config, mine, info["printer"], ident, measured.identity_key(ident),
                                          "FilaForge %s from %s" % (VERSION, name))
+            new.update({k: [writer.config_value(k, v) for v in values] for k, values in fixed(config).items()})
             report = []
             install(new, bundle, info["printer"], preset_meta(new, name, config, mine, ident),
                     plain=bare_filament(new, ident, info["printer"]), report=report)
@@ -719,15 +739,16 @@ def write_fix(bundle, info, chosen, proc_preset, changes, reason="defect"):
             if mine_process is not None:
                 # FilaForge already made this base's process for this filament: the fix goes into it, no "… 2" copy
                 ff, meta, data = mine_process
+                out["previous"][target] = {k: data.get(k) for k in mine}
                 new = dict(data)
-                for key, value in mine.items():
-                    new[key] = [value] if isinstance(data.get(key), list) else value
+                for key, values in fixed(data).items():
+                    new[key] = values if isinstance(data.get(key), list) else ",".join(values)
                 ff.save(new, reload_fn, Tab._meta(meta), reason)
                 out[target] = stem
                 continue
             new_name = free_name(bundle, stem)
             new = process.preset(name, new_name, [info["printer"]] if info["printer"] else [],
-                                 [{"key": k, "new": v} for k, v in mine.items()], config if own else None)
+                                 [{"key": k, "new": ",".join(v)} for k, v in fixed(config).items()], config if own else None)
             install(new, bundle, info["printer"])
         out[target] = new_name
         out["created"].append({"kind": target, "name": new_name})
@@ -778,7 +799,16 @@ def undo_fix(bundle, record):
             continue
         data = read_json(meta["file"])
         new = dict(data)
+        previous = (record.get("previous") or {}).get(target) or {}
         for key, value in back.items():
+            if key in previous:                 # from 1.1.1: exactly what the preset held, every variant's value
+                if previous[key] is None:
+                    new.pop(key, None)
+                elif isinstance(data.get(key), list) and isinstance(previous[key], str):
+                    new[key] = [v.strip() for v in previous[key].split(",")]
+                else:
+                    new[key] = previous[key]
+                continue
             new[key] = [value] * (len(data[key]) if isinstance(data.get(key), list) and data[key] else 1) \
                 if target == "filament" or isinstance(data.get(key), list) else value
         extra = {"written": review.tuned(new)} if target == "filament" else {}
@@ -1620,7 +1650,7 @@ class Tab:
                    changes=changes, variant=used,
                    asked=variant, sizes=[[round(x), round(y)] for x, y in sizes],
                    layer_height=_clean(config.get("layer_height")), material_class=cls,
-                   warnings=habits.warnings(cls, table[cls], printer, settings["enclosed_printers"]))
+                   warnings=habits.warnings(cls, table.get(cls, {}), printer, settings["enclosed_printers"]))
 
     def on_process_save(self, data):
         plan = self.process_plan
@@ -1802,7 +1832,8 @@ class Tab:
         record = shelf.add({"defect": defect, "cause": cause, "kind": found["kind"], "key": info["key"],
                             "label": info["filament_label"], "identity": info["identity"], "model": info["model"],
                             "nozzle": info["nozzle"], "filament": written["filament"], "process": written["process"],
-                            "created": written["created"], "changes": found["changes"], "why": found["why"],
+                            "created": written["created"], "previous": written.get("previous") or {},
+                            "changes": found["changes"], "why": found["why"],
                             "vars": found["vars"], "answers": data.get("answers") or {},
                             "inputs": data.get("inputs") or {}})
         self._defect_reply(data, applied=record, saved=saved_presets(bundle))

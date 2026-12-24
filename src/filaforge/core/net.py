@@ -55,14 +55,16 @@ class Fetcher:
         except (OSError, TypeError):
             return None
 
-    def get(self, url, ttl=None, accept=None):
+    def get(self, url, ttl=None, accept=None, valid=None):
+        """valid(bytes) -> bool: an answer that fails it (a login page instead of the data) is never kept, a kept one
+        is downloaded again, and a good older copy is preferred to it."""
         path = self._path(url)
         old_ttl = self.ttl
         if ttl is not None:
             self.ttl = ttl
         try:
             cached = self._read_cache(path, fresh_only=True) if path else None
-            if cached is not None:
+            if cached is not None and (valid is None or valid(cached)):
                 return cached
             try:
                 data = self._download(url, accept)
@@ -72,6 +74,9 @@ class Fetcher:
                 if stale is not None:
                     return stale
                 raise
+            if valid is not None and not valid(data):
+                stale = self._read_cache(path, fresh_only=False) if path else None
+                return stale if stale is not None and valid(stale) else data
             if path:
                 try:
                     os.makedirs(self.folder, exist_ok=True)
@@ -110,11 +115,19 @@ class Fetcher:
         return data
 
     def json(self, url, ttl=None):
-        data = self.get(url, ttl=ttl, accept="application/json")
+        data = self.get(url, ttl=ttl, accept="application/json", valid=_is_json)
         try:
             return json.loads(data.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as error:
             raise FetchError("%s: not JSON (%s)" % (url, error)) from None
+
+
+def _is_json(data):
+    try:
+        json.loads(data.decode("utf-8"))
+        return True
+    except (UnicodeDecodeError, ValueError):
+        return False
 
 
 class CannedFetcher(Fetcher):
@@ -125,7 +138,7 @@ class CannedFetcher(Fetcher):
         self.answers = answers
         self.asked = []
 
-    def get(self, url, ttl=None, accept=None):
+    def get(self, url, ttl=None, accept=None, valid=None):
         self.asked.append(url)
         answer = self.answers.get(url)
         if callable(answer):

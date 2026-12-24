@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.1
+
+### Polski
+
+- **HIPS, PP, PVA i inne materiały spoza tabeli Materiały** nie dostają już chłodzenia PLA (100% wentylatora). FilaForge zostawia im wartości z presetu bazowego. Presety zrobione wcześniej dla tych materiałów warto zrobić jeszcze raz.
+- **Naprawa defektu i kontrola** zachowują osobne wartości dla każdego wariantu ekstrudera, a cofnięcie przywraca je dokładnie takie, jakie były.
+- Adres Spoolmana wzięty ze Spoolera zmienia się razem ze Spoolerem, zamiast zostać skopiowany przy pierwszym zapisie ustawień. Jeśli FilaForge pamięta już stary adres, wpisz nowy raz w ustawieniach.
+- „PLA Plus” i „PLA+” oraz „HS” i „High Speed” to teraz ten sam produkt: przy szukaniu w bazach i dla Twoich pomiarów.
+- Błędna odpowiedź z sieci (np. strona logowania Wi-Fi) nie zostaje w pamięci podręcznej na pół roku.
+- Karty techniczne ze stron WWW: zakresy zapisane encjami HTML (190&amp;ndash;220) są czytane w całości.
+- Czytnik PDF pypdf 7.4.2 (było 5.4.0) z poprawkami bezpieczeństwa.
+
+### English
+
+- **HIPS, PP, PVA and other materials without a row in Materials** no longer get PLA's cooling (100% part fan). FilaForge leaves them the base preset's values. Presets made earlier for these materials are worth making again.
+- **Defect fixes and the check** keep a separate value for every extruder variant, and undo puts back exactly what was there.
+- A Spoolman address taken from Spooler now follows Spooler instead of being copied on the first settings save. If FilaForge already remembers an old address, enter the new one once in the settings.
+- "PLA Plus" and "PLA+", "HS" and "High Speed" are now the same product: in the database search and for your measurements.
+- A wrong answer from the network (such as a Wi-Fi login page) no longer stays in the cache for half a year.
+- Data sheets on web pages: ranges written with HTML entities (190&amp;ndash;220) are read whole.
+- PDF reader pypdf 7.4.2 (was 5.4.0) with its security fixes.
+
 ## 1.1.0
 
 ### Polski

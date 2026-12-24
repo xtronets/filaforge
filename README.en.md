@@ -157,15 +157,16 @@ for example, `0.20mm Standard Sunlu PLA+ FF`.
 The **Materials** button in the header opens the table of rules FilaForge uses for each kind of material (PLA,
 silk PLA, PETG/PCTG, ABS, ASA, PC, PA, carbon-filled, TPU). They are rules of thumb, not the maker's data, so
 you can change them. Changes are kept in `settings.json`; **Restore defaults** goes back to FilaForge's values.
+A material without a row (HIPS, PP, PVA and so on) keeps its base preset's values.
 
 - **Speeds and accelerations (×)**: process factors for the outer wall, inner walls, top, infill, bridges and
   accelerations. 1 = unchanged. An empty field in a group takes the "All" column. A factor only lowers a
   speed, it never raises one.
 - **Cooling** (the second table):
   - **Min and Max (%)** (`fan_min_speed`, `fan_max_speed`): part fan on long and short layers. By default
-    PLA and TPU 100/100, PETG 30/60, ABS 10/30, ASA 10/35, PC 0/30, PA 0/40.
+    PLA and TPU 100/100, PETG 30/60, ABS 10/30, ASA 10/35, PC 0/30, PA 15/50.
   - **Bridges (%)** (`overhang_fan_speed`): part fan on bridges and overhangs. By default PLA 100%, PETG 60%,
-    ABS and ASA 50%, PC and PA 40%.
+    ABS and ASA 50%, PC 40%, PA 60%.
   - **Full from layer** (`full_fan_speed_layer`): from this layer the part fan runs at full speed. PLA and
     PETG 3, ABS, ASA and PA 4, PC 5.
   - **Min layer time (s)** (`slow_down_layer_time`): a shorter layer slows down and gets the highest fan.

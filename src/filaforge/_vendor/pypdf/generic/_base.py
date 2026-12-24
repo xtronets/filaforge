@@ -29,21 +29,21 @@ import codecs
 import hashlib
 import re
 import sys
-from binascii import unhexlify
+from collections.abc import Callable, Sequence
 from math import log10
 from struct import iter_unpack
-from typing import Any, Callable, ClassVar, Dict, Optional, Sequence, Union, cast
+from typing import Any, ClassVar, Optional, TypeGuard, Union, cast
 
-if sys.version_info[:2] >= (3, 10):
-    from typing import TypeGuard
+if sys.version_info >= (3, 11):
+    from typing import Self
 else:
-    from typing_extensions import TypeGuard  # PEP 647
+    from typing_extensions import Self
 
 from .._codecs import _pdfdoc_encoding_rev
-from .._protocols import PdfObjectProtocol, PdfWriterProtocol
+from .._protocols import PdfWriterProtocol
 from .._utils import (
+    WHITESPACES,
     StreamType,
-    deprecate_no_replacement,
     logger_warning,
     read_non_whitespace,
     read_until_regex,
@@ -54,7 +54,7 @@ __author__ = "Mathieu Fenniak"
 __author_email__ = "biziqe@mathieu.fenniak.net"
 
 
-class PdfObject(PdfObjectProtocol):
+class PdfObject:
     # function for calculating a hash value
     hash_func: Callable[..., "hashlib._Hash"] = hashlib.sha1
     indirect_reference: Optional["IndirectObject"]
@@ -101,7 +101,7 @@ class PdfObject(PdfObjectProtocol):
         self,
         pdf_dest: PdfWriterProtocol,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "PdfObject":
         """
         Clone object into pdf_dest (PdfWriterProtocol which is an interface for PdfWriter).
@@ -129,8 +129,8 @@ class PdfObject(PdfObjectProtocol):
         )
 
     def _reference_clone(
-        self, clone: Any, pdf_dest: PdfWriterProtocol, force_duplicate: bool = False
-    ) -> PdfObjectProtocol:
+        self, clone: "PdfObject", pdf_dest: PdfWriterProtocol, force_duplicate: bool = False
+    ) -> "PdfObject":
         """
         Reference the object within the _objects of pdf_dest only if
         indirect_reference attribute exists (which means the objects was
@@ -145,54 +145,62 @@ class PdfObject(PdfObjectProtocol):
           The clone
 
         """
+        if not hasattr(self, "indirect_reference"):
+            # Direct object: nothing to reference.
+            # Returning early is much faster than handling the exceptions below.
+            return clone
         try:
-            if not force_duplicate and clone.indirect_reference.pdf == pdf_dest:
+            if (
+                not force_duplicate
+                and clone.indirect_reference is not None
+                and clone.indirect_reference.pdf == pdf_dest
+            ):
                 return clone
+        except MemoryError:  # pragma: no cover  # TODO: BLE001
+            raise
         except Exception:
             pass
-        # if hasattr(clone, "indirect_reference"):
-        try:
-            ind = self.indirect_reference
-        except AttributeError:
-            return clone
+        ind = self.indirect_reference
+        generation = 0
         if (
             pdf_dest.incremental
             and ind is not None
             and ind.pdf == pdf_dest._reader
             and ind.idnum <= len(pdf_dest._objects)
         ):
+            # Keep the number and generation the incremental source uses for this object.
             i = ind.idnum
+            generation = ind.generation
         else:
             i = len(pdf_dest._objects) + 1
         if ind is not None:
             if id(ind.pdf) not in pdf_dest._id_translated:
                 pdf_dest._id_translated[id(ind.pdf)] = {}
-                pdf_dest._id_translated[id(ind.pdf)]["PreventGC"] = ind.pdf  # type: ignore
+                pdf_dest._id_translated[id(ind.pdf)]["PreventGC"] = ind.pdf
+            translation_key = (ind.idnum, ind.generation)
             if (
                 not force_duplicate
-                and ind.idnum in pdf_dest._id_translated[id(ind.pdf)]
+                and translation_key in pdf_dest._id_translated[id(ind.pdf)]
             ):
                 obj = pdf_dest.get_object(
-                    pdf_dest._id_translated[id(ind.pdf)][ind.idnum]
+                    pdf_dest._id_translated[id(ind.pdf)][translation_key]
                 )
-                assert obj is not None
+                assert isinstance(obj, PdfObject), "mypy"
                 return obj
-            pdf_dest._id_translated[id(ind.pdf)][ind.idnum] = i
+            pdf_dest._id_translated[id(ind.pdf)][translation_key] = i
         try:
             pdf_dest._objects[i - 1] = clone
         except IndexError:
             pdf_dest._objects.append(clone)
             i = len(pdf_dest._objects)
-        clone.indirect_reference = IndirectObject(i, 0, pdf_dest)
+        clone.indirect_reference = IndirectObject(i, generation, pdf_dest)
         return clone
 
     def get_object(self) -> Optional["PdfObject"]:
         """Resolve indirect references."""
         return self
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
+    def write_to_stream(self, stream: StreamType) -> None:
         raise NotImplementedError
 
 
@@ -201,9 +209,12 @@ class NullObject(PdfObject):
         self,
         pdf_dest: PdfWriterProtocol,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "NullObject":
         """Clone object into pdf_dest."""
+        if not hasattr(self, "indirect_reference"):
+            # Direct object: shortcut, as some arrays consist mostly of nulls
+            return NullObject()
         return cast(
             "NullObject", self._reference_clone(NullObject(), pdf_dest, force_duplicate)
         )
@@ -218,13 +229,7 @@ class NullObject(PdfObject):
         """
         return hash((self.__class__,))
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         stream.write(b"null")
 
     @staticmethod
@@ -237,8 +242,16 @@ class NullObject(PdfObject):
     def __repr__(self) -> str:
         return "NullObject"
 
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, NullObject)
+
+    def __hash__(self) -> int:
+        return self.hash_bin()
+
 
 class BooleanObject(PdfObject):
+    value: bool
+
     def __init__(self, value: Any) -> None:
         self.value = value
 
@@ -246,7 +259,7 @@ class BooleanObject(PdfObject):
         self,
         pdf_dest: PdfWriterProtocol,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "BooleanObject":
         """Clone object into pdf_dest."""
         return cast(
@@ -267,21 +280,17 @@ class BooleanObject(PdfObject):
     def __eq__(self, o: object, /) -> bool:
         if isinstance(o, BooleanObject):
             return self.value == o.value
-        elif isinstance(o, bool):
+        if isinstance(o, bool):
             return self.value == o
-        else:
-            return False
+        return False
+
+    def __hash__(self) -> int:
+        return self.hash_bin()
 
     def __repr__(self) -> str:
         return "True" if self.value else "False"
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         if self.value:
             stream.write(b"true")
         else:
@@ -292,14 +301,15 @@ class BooleanObject(PdfObject):
         word = stream.read(4)
         if word == b"true":
             return BooleanObject(True)
-        elif word == b"fals":
+        if word == b"fals":
             stream.read(1)
             return BooleanObject(False)
-        else:
-            raise PdfReadError("Could not read Boolean object")
+        raise PdfReadError("Could not read Boolean object")
 
 
 class IndirectObject(PdfObject):
+    _MAXIMUM_PART_LENGTH = 64
+
     def __init__(self, idnum: int, generation: int, pdf: Any) -> None:  # PdfReader
         self.idnum = idnum
         self.generation = generation
@@ -328,7 +338,7 @@ class IndirectObject(PdfObject):
         self,
         pdf_dest: PdfWriterProtocol,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "IndirectObject":
         """Clone object into pdf_dest."""
         if self.pdf == pdf_dest and not force_duplicate:
@@ -336,9 +346,13 @@ class IndirectObject(PdfObject):
             return self
         if id(self.pdf) not in pdf_dest._id_translated:
             pdf_dest._id_translated[id(self.pdf)] = {}
+            pdf_dest._id_translated[id(self.pdf)]["PreventGC"] = self.pdf
 
-        if self.idnum in pdf_dest._id_translated[id(self.pdf)]:
-            dup = pdf_dest.get_object(pdf_dest._id_translated[id(self.pdf)][self.idnum])
+        translation_key = (self.idnum, self.generation)
+        if translation_key in pdf_dest._id_translated[id(self.pdf)]:
+            dup = pdf_dest.get_object(
+                pdf_dest._id_translated[id(self.pdf)][translation_key]
+            )
             if force_duplicate:
                 assert dup is not None
                 assert dup.indirect_reference is not None
@@ -355,9 +369,8 @@ class IndirectObject(PdfObject):
             dup = pdf_dest._add_object(
                 obj.clone(pdf_dest, force_duplicate, ignore_fields)
             )
-        # asserts added to prevent errors in mypy
-        assert dup is not None
-        assert dup.indirect_reference is not None
+        assert isinstance(dup, PdfObject), "mypy"
+        assert dup.indirect_reference is not None, "mypy"
         return dup.indirect_reference
 
     @property
@@ -365,7 +378,8 @@ class IndirectObject(PdfObject):
         return self
 
     def get_object(self) -> Optional["PdfObject"]:
-        return self.pdf.get_object(self)
+        obj: PdfObject | None = self.pdf.get_object(self)
+        return obj
 
     def __deepcopy__(self, memo: Any) -> "IndirectObject":
         return IndirectObject(self.idnum, self.generation, self.pdf)
@@ -383,25 +397,28 @@ class IndirectObject(PdfObject):
         # Attribute not found in object: look in pointed object
         try:
             return getattr(self._get_object_with_check(), name)
-        except AttributeError:
+        except AttributeError as exception:
             raise AttributeError(
                 f"No attribute {name} found in IndirectObject or pointed object"
-            )
+            ) from exception
 
     def __getitem__(self, key: Any) -> Any:
         # items should be extracted from pointed Object
-        return self._get_object_with_check()[key]  # type: ignore
+        return self._get_object_with_check()[key]  # type: ignore[index]
 
     def __contains__(self, key: Any) -> bool:
-        return key in self._get_object_with_check()  # type: ignore
+        return key in self._get_object_with_check()  # type: ignore[operator]
+
+    def __iter__(self) -> Any:
+        return self._get_object_with_check().__iter__()  # type: ignore[union-attr]
 
     def __float__(self) -> str:
         # in this case we are looking for the pointed data
-        return self.get_object().__float__()  # type: ignore
+        return self.get_object().__float__()  # type: ignore[union-attr, no-any-return]
 
     def __int__(self) -> int:
         # in this case we are looking for the pointed data
-        return self.get_object().__int__()  # type: ignore
+        return self.get_object().__int__()  # type: ignore[union-attr, no-any-return]
 
     def __str__(self) -> str:
         # in this case we are looking for the pointed data
@@ -422,41 +439,40 @@ class IndirectObject(PdfObject):
     def __ne__(self, other: object) -> bool:
         return not self.__eq__(other)
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         stream.write(f"{self.idnum} {self.generation} R".encode())
 
     @staticmethod
     def read_from_stream(stream: StreamType, pdf: Any) -> "IndirectObject":  # PdfReader
-        idnum = b""
-        while True:
-            tok = stream.read(1)
-            if not tok:
-                raise PdfStreamError(STREAM_TRUNCATED_PREMATURELY)
-            if tok.isspace():
-                break
-            idnum += tok
-        generation = b""
-        while True:
-            tok = stream.read(1)
-            if not tok:
-                raise PdfStreamError(STREAM_TRUNCATED_PREMATURELY)
-            if tok.isspace():
-                if not generation:
-                    continue
-                break
-            generation += tok
+        def read_part(name: str, skip_leading_whitespace: bool) -> bytes:
+            result = bytearray()
+            while True:
+                tok = stream.read(1)
+                if not tok:
+                    raise PdfStreamError(STREAM_TRUNCATED_PREMATURELY)
+                if tok.isspace() or tok in WHITESPACES:
+                    if skip_leading_whitespace and not result:
+                        continue
+                    break
+                if len(result) >= IndirectObject._MAXIMUM_PART_LENGTH:
+                    raise PdfReadError(f"{name} exceeds maximum length limit of {IndirectObject._MAXIMUM_PART_LENGTH}.")
+                result += tok
+            return bytes(result)
+
+        idnum = read_part("Object ID", skip_leading_whitespace=False)
+        generation = read_part("Generation number", skip_leading_whitespace=True)
+
         r = read_non_whitespace(stream)
         if r != b"R":
             raise PdfReadError(
                 f"Error reading indirect object reference at byte {hex(stream.tell())}"
             )
-        return IndirectObject(int(idnum), int(generation), pdf)
+        try:
+            return IndirectObject(int(idnum), int(generation), pdf)
+        except (ValueError, OverflowError) as exception:
+            raise PdfReadError(
+                f"Invalid indirect object reference ({idnum!r} {generation!r} R): {exception}"
+            ) from exception
 
 
 FLOAT_WRITE_PRECISION = 8  # shall be min 5 digits max, allow user adj
@@ -464,16 +480,21 @@ FLOAT_WRITE_PRECISION = 8  # shall be min 5 digits max, allow user adj
 
 class FloatObject(float, PdfObject):
     def __new__(
-        cls, value: Any = "0.0", context: Optional[Any] = None
-    ) -> "FloatObject":
+        cls, value: Any = "0.0", context: Any | None = None
+    ) -> Self:
         try:
             value = float(value)
             return float.__new__(cls, value)
-        except Exception as e:
+        except MemoryError:  # pragma: no cover  # TODO: BLE001
+            raise
+        except Exception as exception:
             # If this isn't a valid decimal (happens in malformed PDFs)
             # fallback to 0
             logger_warning(
-                f"{e} : FloatObject ({value}) invalid; use 0.0 instead", __name__
+                "%(error)s : FloatObject (%(value)s) invalid; use 0.0 instead",
+                source=__name__,
+                error=exception,
+                value=value,
             )
             return float.__new__(cls, 0.0)
 
@@ -481,7 +502,7 @@ class FloatObject(float, PdfObject):
         self,
         pdf_dest: Any,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "FloatObject":
         """Clone object into pdf_dest."""
         return cast(
@@ -497,14 +518,13 @@ class FloatObject(float, PdfObject):
             Hash considering type and value.
 
         """
-        return hash((self.__class__, self.as_numeric))
+        return hash((self.__class__, self.as_numeric()))
 
     def myrepr(self) -> str:
-        if self == 0:
+        if self == 0:  # type: ignore[comparison-overlap]
             return "0.0"
         nb = FLOAT_WRITE_PRECISION - int(log10(abs(self)))
-        s = f"{self:.{max(1,nb)}f}".rstrip("0").rstrip(".")
-        return s
+        return f"{self:.{max(1, nb)}f}".rstrip("0").rstrip(".")
 
     def __repr__(self) -> str:
         return self.myrepr()  # repr(float(self))
@@ -512,31 +532,26 @@ class FloatObject(float, PdfObject):
     def as_numeric(self) -> float:
         return float(self)
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         stream.write(self.myrepr().encode("utf8"))
 
 
 class NumberObject(int, PdfObject):
     NumberPattern = re.compile(b"[^+-.0-9]")
+    _LENGTH_LIMIT = 64
 
-    def __new__(cls, value: Any) -> "NumberObject":
+    def __new__(cls, value: Any) -> Self:
         try:
             return int.__new__(cls, int(value))
         except ValueError:
-            logger_warning(f"NumberObject({value}) invalid; use 0 instead", __name__)
+            logger_warning("NumberObject(%(value)s) invalid; use 0 instead", source=__name__, value=value)
             return int.__new__(cls, 0)
 
     def clone(
         self,
         pdf_dest: Any,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "NumberObject":
         """Clone object into pdf_dest."""
         return cast(
@@ -557,18 +572,12 @@ class NumberObject(int, PdfObject):
     def as_numeric(self) -> int:
         return int(repr(self).encode("utf8"))
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         stream.write(repr(self).encode("utf8"))
 
     @staticmethod
     def read_from_stream(stream: StreamType) -> Union["NumberObject", "FloatObject"]:
-        num = read_until_regex(stream, NumberObject.NumberPattern)
+        num = read_until_regex(stream=stream, regex=NumberObject.NumberPattern, length=NumberObject._LENGTH_LIMIT)
         if b"." in num:
             return FloatObject(num)
         return NumberObject(num)
@@ -587,7 +596,7 @@ class ByteStringObject(bytes, PdfObject):
         self,
         pdf_dest: Any,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "ByteStringObject":
         """Clone object into pdf_dest."""
         return cast(
@@ -612,13 +621,7 @@ class ByteStringObject(bytes, PdfObject):
         """For compatibility with TextStringObject.original_bytes."""
         return self
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         stream.write(b"<")
         stream.write(binascii.hexlify(self))
         stream.write(b">")
@@ -645,45 +648,50 @@ class TextStringObject(str, PdfObject):  # noqa: SLOT000
     autodetect_pdfdocencoding: bool
     autodetect_utf16: bool
     utf16_bom: bytes
-    _original_bytes: Optional[bytes] = None
+    _original_bytes: bytes | None = None
 
-    def __new__(cls, value: Any) -> "TextStringObject":
-        org = None
+    def __new__(cls, value: Any) -> Self:
+        original_bytes = None
         if isinstance(value, bytes):
-            org = value
+            original_bytes = value
             value = value.decode("charmap")
-        o = str.__new__(cls, value)
-        o._original_bytes = org
-        o.autodetect_utf16 = False
-        o.autodetect_pdfdocencoding = False
-        o.utf16_bom = b""
-        if o.startswith(("\xfe\xff", "\xff\xfe")):
-            assert org is not None  # for mypy
+        text_string_object = str.__new__(cls, value)
+        text_string_object._original_bytes = original_bytes
+        text_string_object.autodetect_utf16 = False
+        text_string_object.autodetect_pdfdocencoding = False
+        text_string_object.utf16_bom = b""
+        if original_bytes is not None and original_bytes[:2] in {codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE}:
+            # The value of `original_bytes` is only set for inputs being `bytes`.
+            # If this is UTF-16 data according to the BOM (first two characters),
+            # perform special handling. All other cases should not need any special conversion
+            # due to already being a string.
             try:
-                o = str.__new__(cls, org.decode("utf-16"))
-            except UnicodeDecodeError as exc:
+                text_string_object = str.__new__(cls, original_bytes.decode("utf-16"))
+            except UnicodeDecodeError as exception:
                 logger_warning(
-                    f"{exc!s}\ninitial string:{exc.object!r}",
-                    __name__,
+                    "%(exception)s; initial string: %(initial_string)r",
+                    source=__name__,
+                    exception=exception,
+                    initial_string=exception.object,
                 )
-                o = str.__new__(cls, exc.object[: exc.start].decode("utf-16"))
-            o._original_bytes = org
-            o.autodetect_utf16 = True
-            o.utf16_bom = org[:2]
+                text_string_object = str.__new__(cls, exception.object[: exception.start].decode("utf-16"))
+            text_string_object._original_bytes = original_bytes
+            text_string_object.autodetect_utf16 = True
+            text_string_object.utf16_bom = original_bytes[:2]
         else:
             try:
-                encode_pdfdocencoding(o)
-                o.autodetect_pdfdocencoding = True
+                encode_pdfdocencoding(text_string_object)
+                text_string_object.autodetect_pdfdocencoding = True
             except UnicodeEncodeError:
-                o.autodetect_utf16 = True
-                o.utf16_bom = codecs.BOM_UTF16_BE
-        return o
+                text_string_object.autodetect_utf16 = True
+                text_string_object.utf16_bom = codecs.BOM_UTF16_BE
+        return text_string_object
 
     def clone(
         self,
         pdf_dest: Any,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "TextStringObject":
         """Clone object into pdf_dest."""
         obj = TextStringObject(self)
@@ -715,8 +723,7 @@ class TextStringObject(str, PdfObject):  # noqa: SLOT000
         """
         if self._original_bytes is not None:
             return self._original_bytes
-        else:
-            return self.get_original_bytes()
+        return self.get_original_bytes()
 
     def get_original_bytes(self) -> bytes:
         # We're a text string object, but the library is trying to get our raw
@@ -727,14 +734,12 @@ class TextStringObject(str, PdfObject):  # noqa: SLOT000
         if self.autodetect_utf16:
             if self.utf16_bom == codecs.BOM_UTF16_LE:
                 return codecs.BOM_UTF16_LE + self.encode("utf-16le")
-            elif self.utf16_bom == codecs.BOM_UTF16_BE:
+            if self.utf16_bom == codecs.BOM_UTF16_BE:
                 return codecs.BOM_UTF16_BE + self.encode("utf-16be")
-            else:
-                return self.encode("utf-16be")
-        elif self.autodetect_pdfdocencoding:
+            return self.encode("utf-16be")
+        if self.autodetect_pdfdocencoding:
             return encode_pdfdocencoding(self)
-        else:
-            raise Exception("no information about original bytes")  # pragma: no cover
+        raise Exception("no information about original bytes")  # pragma: no cover
 
     def get_encoded_bytes(self) -> bytes:
         # Try to write the string out as a PDFDocEncoding encoded string. It's
@@ -755,13 +760,7 @@ class TextStringObject(str, PdfObject):  # noqa: SLOT000
                 bytearr = self.encode("utf-16be")
         return bytearr
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         bytearr = self.get_encoded_bytes()
         stream.write(b"(")
         for c_ in iter_unpack("c", bytearr):
@@ -779,21 +778,18 @@ class TextStringObject(str, PdfObject):  # noqa: SLOT000
 
 class NameObject(str, PdfObject):  # noqa: SLOT000
     delimiter_pattern = re.compile(rb"\s+|[\(\)<>\[\]{}/%]")
-    surfix = b"/"
-    renumber_table: ClassVar[Dict[str, bytes]] = {
-        "#": b"#23",
-        "(": b"#28",
-        ")": b"#29",
-        "/": b"#2F",
-        "%": b"#25",
+    prefix = b"/"
+    renumber_table: ClassVar[dict[str, bytes]] = {
+        **{chr(i): f"#{i:02X}".encode() for i in b"#()<>[]{}/%"},
         **{chr(i): f"#{i:02X}".encode() for i in range(33)},
     }
+    _LENGTH_LIMIT = 4096
 
     def clone(
         self,
         pdf_dest: Any,
         force_duplicate: bool = False,
-        ignore_fields: Optional[Sequence[Union[str, int]]] = (),
+        ignore_fields: Sequence[str | int] | None = (),
     ) -> "NameObject":
         """Clone object into pdf_dest."""
         return cast(
@@ -811,54 +807,69 @@ class NameObject(str, PdfObject):  # noqa: SLOT000
         """
         return hash((self.__class__, self))
 
-    def write_to_stream(
-        self, stream: StreamType, encryption_key: Union[None, str, bytes] = None
-    ) -> None:
-        if encryption_key is not None:  # deprecated
-            deprecate_no_replacement(
-                "the encryption_key parameter of write_to_stream", "5.0.0"
-            )
+    def write_to_stream(self, stream: StreamType) -> None:
         stream.write(self.renumber())
 
     def renumber(self) -> bytes:
         out = self[0].encode("utf-8")
         if out != b"/":
-            deprecate_no_replacement(
+            raise PdfStreamError(
                 f"Incorrect first char in NameObject, should start with '/': ({self})",
-                "6.0.0",
             )
+        parts = [out]
         for c in self[1:]:
             if c > "~":
-                for x in c.encode("utf-8"):
-                    out += f"#{x:02X}".encode()
+                parts.extend(f"#{x:02X}".encode() for x in c.encode("utf-8"))
             else:
                 try:
-                    out += self.renumber_table[c]
+                    parts.append(self.renumber_table[c])
                 except KeyError:
-                    out += c.encode("utf-8")
-        return out
+                    parts.append(c.encode("utf-8"))
+        return b"".join(parts)
+
+    def _sanitize(self) -> "NameObject":
+        """
+        Sanitize the NameObject's name to be a valid PDF name part
+        (alphanumeric, underscore, hyphen). The _sanitize method replaces
+        spaces and any non-alphanumeric/non-underscore/non-hyphen with
+        underscores.
+
+        Returns:
+            NameObject with sanitized name.
+        """
+        name = str(self).removeprefix("/")
+        name = re.sub(r" ", "_", name)
+        name = re.sub(r"[^a-zA-Z0-9_-]", "_", name)
+        return NameObject("/" + name)
 
     @staticmethod
     def unnumber(sin: bytes) -> bytes:
-        i = sin.find(b"#", 0)
-        while i >= 0:
-            try:
-                sin = sin[:i] + unhexlify(sin[i + 1 : i + 3]) + sin[i + 3 :]
-                i = sin.find(b"#", i + 1)
-            except ValueError:
-                # if the 2 characters after # can not be converted to hex
-                # we change nothing and carry on
-                i = i + 1
-        return sin
+        if b"#" not in sin:
+            return bytes(sin)
+        result = bytearray()
+        i = 0
+        while i < len(sin):
+            if sin[i:i + 1] == b"#":
+                try:
+                    result.append(int(sin[i + 1 : i + 3], 16))
+                    i += 3
+                    continue
+                except (ValueError, IndexError):
+                    # if the 2 characters after # can not be converted to hex
+                    # we change nothing and carry on
+                    pass
+            result.append(sin[i])
+            i += 1
+        return bytes(result)
 
     CHARSETS = ("utf-8", "gbk", "latin1")
 
     @staticmethod
     def read_from_stream(stream: StreamType, pdf: Any) -> "NameObject":  # PdfReader
         name = stream.read(1)
-        if name != NameObject.surfix:
+        if name != NameObject.prefix:
             raise PdfReadError("Name read error")
-        name += read_until_regex(stream, NameObject.delimiter_pattern)
+        name += read_until_regex(stream=stream, regex=NameObject.delimiter_pattern, length=NameObject._LENGTH_LIMIT)
         try:
             # Name objects should represent irregular characters
             # with a '#' followed by the symbol's hex number
@@ -867,38 +878,39 @@ class NameObject(str, PdfObject):  # noqa: SLOT000
                 try:
                     ret = name.decode(enc)
                     return NameObject(ret)
+                except MemoryError:  # pragma: no cover  # TODO: BLE001
+                    raise
                 except Exception:
                     pass
             raise UnicodeDecodeError("", name, 0, 0, "Code Not Found")
-        except (UnicodeEncodeError, UnicodeDecodeError) as e:
+        except (UnicodeEncodeError, UnicodeDecodeError) as exception:
             if not pdf.strict:
                 logger_warning(
-                    f"Illegal character in NameObject ({name!r}), "
-                    "you may need to adjust NameObject.CHARSETS",
-                    __name__,
+                    "Illegal character in NameObject (%(name)r), you may need to adjust NameObject.CHARSETS",
+                    source=__name__,
+                    name=name,
                 )
                 return NameObject(name.decode("charmap"))
-            else:
-                raise PdfReadError(
-                    f"Illegal character in NameObject ({name!r}). "
-                    "You may need to adjust NameObject.CHARSETS.",
-                ) from e
+            raise PdfReadError(
+                f"Illegal character in NameObject ({name!r}). "
+                "You may need to adjust NameObject.CHARSETS.",
+            ) from exception
 
 
 def encode_pdfdocencoding(unicode_string: str) -> bytes:
     try:
         return bytes([_pdfdoc_encoding_rev[k] for k in unicode_string])
-    except KeyError:
+    except KeyError as exception:
         raise UnicodeEncodeError(
             "pdfdocencoding",
             unicode_string,
             -1,
             -1,
             "does not exist in translation table",
-        )
+        ) from exception
 
 
-def is_null_or_none(x: Any) -> TypeGuard[Union[None, NullObject, IndirectObject]]:
+def is_null_or_none(x: Any) -> TypeGuard[NullObject | IndirectObject | None]:
     """
     Returns:
         True if x is None or NullObject.

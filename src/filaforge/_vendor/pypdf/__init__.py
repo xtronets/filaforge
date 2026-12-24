@@ -7,12 +7,13 @@ text and metadata from PDFs as well.
 You can read the full docs at https://pypdf.readthedocs.io/.
 """
 
+from ._configuration import Configuration, apply_configuration, get_configuration, overwrite_configuration
 from ._crypt_providers import crypt_provider
 from ._doc_common import DocumentInformation
 from ._encryption import PasswordType
-from ._merger import PdfMerger
-from ._page import PageObject, Transformation, mult
+from ._page import PageObject, Transformation
 from ._reader import PdfReader
+from ._text_extraction import mult
 from ._version import __version__
 from ._writer import ObjectDeletionFlag, PdfWriter
 from .constants import ImageType
@@ -31,6 +32,7 @@ _debug_versions = (
 )
 
 __all__ = [
+    "Configuration",
     "DocumentInformation",
     "ImageType",
     "ObjectDeletionFlag",
@@ -38,12 +40,14 @@ __all__ = [
     "PageRange",
     "PaperSize",
     "PasswordType",
-    "PdfMerger",
     "PdfReader",
     "PdfWriter",
     "Transformation",
     "__version__",
     "_debug_versions",
+    "apply_configuration",
+    "get_configuration",
     "mult",
+    "overwrite_configuration",
     "parse_filename_page_ranges",
 ]

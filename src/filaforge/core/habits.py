@@ -68,7 +68,9 @@ DEFAULTS = {
 
 
 def material_class(material, product=""):
-    """Which row of the table a filament reads: PLA, SILK, PETG, ABS, ASA, PC, PA, CF or TPU."""
+    """Which row of the table a filament reads: PLA, SILK, PETG, ABS, ASA, PC, PA, CF or TPU. A material without a row
+    (HIPS, PP, PVA, PEEK...) is its own class, so it gets no estimates and keeps its base preset's values: PLA's full
+    fan would warp and split it."""
     base, words = split_material(material, product)
     words = set(tokens(words)) | set(tokens(material))
     if base == "TPU":
@@ -80,7 +82,7 @@ def material_class(material, product=""):
         return "SILK"
     if base in ("PETG", "PCTG", "PET"):
         return "PETG"
-    return base if base in CLASSES else "PLA"
+    return "PLA" if base.endswith("PLA") else base
 
 
 def _clean_value(field, value):
