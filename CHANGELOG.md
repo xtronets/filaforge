@@ -5,14 +5,14 @@
 ### Polski
 
 - **Zmierzone PA działa także przy adaptacyjnym pressure advance.** Gdy preset bazowy ma włączony model adaptacyjny, Orka używała go zamiast Twojego pomiaru. FilaForge wyłącza go teraz w nowym presecie, a kontrola przed wydrukiem ostrzega **„Twoje zmierzone PA nie działa”** i naprawia to jednym kliknięciem w presetach zrobionych wcześniej.
-- **Adaptacyjne pressure advance jako pomiar** (w **Twoje pomiary**, opcjonalne): tabela PA dla przepływu i przyspieszenia. Punkty do zmierzenia FilaForge dobiera z ostatnio pociętego wydruku i podaje prędkości i przyspieszenia do testu w Orce. Model trafia do presetu i do Spoolmana, osobno dla każdej dyszy. Wymaga Klippera z lipca 2024 lub nowszego.
+- **Adaptacyjne pressure advance jako pomiar** (w **Twoje pomiary**, opcjonalne): tabela PA dla przepływu i przyspieszenia. Punkty do zmierzenia FilaForge dobiera z ostatnio pociętego wydruku i podaje prędkości i przyspieszenia do testu w Orce. FilaForge pamięta model osobno dla każdej dyszy i zapisuje go w presecie, a na życzenie także w Spoolmanie. Wymaga Klippera z lipca 2024 lub nowszego.
 - **Kolejność testów** nad pomiarami, według przewodnika Orki: temperatura, maks. przepływ, PA, flow, retrakcja. Widać, co już zmierzone i co dalej.
 - **Defekty, mosty**: nowe pytanie, czy most zwisa, czy ma szpary między liniami. Przy szparach FilaForge zwiększa przepływ i gęstość mostów, zamiast zmniejszać przepływ.
 
 ### English
 
 - **Your measured PA works with adaptive pressure advance too.** When the base preset had an adaptive model on, OrcaSlicer used it instead of your measurement. FilaForge now turns it off in a new preset, and the pre-flight check warns **"Your measured PA has no effect"** and fixes presets made earlier in one click.
-- **Adaptive pressure advance as a measurement** (in **Your measurements**, optional): a table of PA by flow and acceleration. FilaForge picks the points from the last sliced print and gives the speeds and accelerations for OrcaSlicer's test. The model goes into the preset and Spoolman, separately for each nozzle. It needs Klipper from July 2024 or later.
+- **Adaptive pressure advance as a measurement** (in **Your measurements**, optional): a table of PA by flow and acceleration. FilaForge picks the points from the last sliced print and gives the speeds and accelerations for OrcaSlicer's test. FilaForge keeps the model separately for each nozzle and writes it into the preset and, if you choose, Spoolman. It needs Klipper from July 2024 or later.
 - **Test order** above the measurements, after OrcaSlicer's guide: temperature, max flow, PA, flow, retraction. It shows what is measured and what comes next.
 - **Defects, bridges**: a new question, whether the bridge sags or shows gaps between its lines. For gaps FilaForge raises the bridge flow and density instead of lowering the flow.
 
