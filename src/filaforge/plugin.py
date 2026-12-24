@@ -21,7 +21,7 @@ from .core.sources import ofd, orca_presets, spoolmandb
 from .core.text import brand_key, fold, split_material, tokens
 
 NAME = "FilaForge"
-VERSION = "1.2.0"
+VERSION = "1.2.0-beta.1"
 UI_LANGUAGES = ("pl", "en", "de", "cs", "sk", "uk", "fr")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED_ORIGINS = ["https://api.openfilamentdatabase.org", "https://api.github.com", "https://raw.githubusercontent.com"]
