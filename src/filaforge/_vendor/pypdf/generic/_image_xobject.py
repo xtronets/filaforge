@@ -21,7 +21,7 @@ from ..generic import (
 )
 
 try:
-    from PIL import Image, UnidentifiedImageError
+    from filaforge._vendor.absent.PIL import Image, UnidentifiedImageError
 except ImportError as exception:
     raise ImportError(
         "pillow is required to do image extraction. "

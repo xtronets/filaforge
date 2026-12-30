@@ -571,7 +571,7 @@ def _glyph_name_to_unicode(glyph_name: str) -> str | None:
 def _derive_encoding_from_cff_type1_font_file(font_data: bytes) -> dict[int, str]:
     embedded_font_encoding: dict[int, str] = {}
     try:
-        from fontTools.cffLib import CFFFontSet  # noqa: PLC0415
+        from filaforge._vendor.absent.fontTools.cffLib import CFFFontSet  # noqa: PLC0415
         cff_set = CFFFontSet()
         cff_set.decompile(BytesIO(font_data), None)
         cff_font = cff_set.topDictIndex[0]

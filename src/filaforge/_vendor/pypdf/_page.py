@@ -89,7 +89,7 @@ from .generic import (
 from .generic._font import Font
 
 try:
-    from PIL.Image import Image
+    from filaforge._vendor.absent.PIL.Image import Image
 
     pil_not_imported = False
 except ImportError:

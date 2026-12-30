@@ -27,17 +27,17 @@ from ..constants import FontFlags
 from ..errors import LimitReachedError, PdfReadError
 
 if TYPE_CHECKING:
-    from fontTools.ttLib.tables._h_e_a_d import table__h_e_a_d
-    from fontTools.ttLib.tables._p_o_s_t import table__p_o_s_t
-    from fontTools.ttLib.tables.DefaultTable import DefaultTable
-    from fontTools.ttLib.tables.O_S_2f_2 import table_O_S_2f_2
+    from filaforge._vendor.absent.fontTools.ttLib.tables._h_e_a_d import table__h_e_a_d
+    from filaforge._vendor.absent.fontTools.ttLib.tables._p_o_s_t import table__p_o_s_t
+    from filaforge._vendor.absent.fontTools.ttLib.tables.DefaultTable import DefaultTable
+    from filaforge._vendor.absent.fontTools.ttLib.tables.O_S_2f_2 import table_O_S_2f_2
 
     from .._writer import PdfWriter
 
 try:
     from io import BytesIO
 
-    from fontTools.ttLib import TTFont
+    from filaforge._vendor.absent.fontTools.ttLib import TTFont
     HAS_FONTTOOLS = True
 except ImportError:
     HAS_FONTTOOLS = False

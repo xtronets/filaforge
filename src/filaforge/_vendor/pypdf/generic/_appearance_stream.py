@@ -35,8 +35,8 @@ if TYPE_CHECKING:
     from .._page import PageObject
 
 try:
-    import arabic_reshaper
-    from bidi.algorithm import get_display
+    import filaforge._vendor.absent.arabic_reshaper
+    from filaforge._vendor.absent.bidi.algorithm import get_display
     HAS_RTL_SUPPORT = True
 except ImportError:
     HAS_RTL_SUPPORT = False

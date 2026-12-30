@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.1
+
+### Polski
+
+- **Naprawiony błąd „Plugin attempted audited operation "open" without permission”** przy szukaniu danych, gdy inna wtyczka zainstalowała w Orce pakiet `fontTools`. Czytnik PDF (od 1.1.1) próbował z niego skorzystać, a Orka tego zabrania. FilaForge nie sięga już po pakiety innych wtyczek.
+- Gdy karty technicznej w PDF nie da się odczytać, szukanie idzie dalej z pozostałymi źródłami.
+
+### English
+
+- **Fixed the error "Plugin attempted audited operation "open" without permission"** when looking up data while another plugin had installed the `fontTools` package in OrcaSlicer. The PDF reader (since 1.1.1) tried to use it, which OrcaSlicer forbids. FilaForge no longer touches other plugins' packages.
+- When a PDF data sheet can't be read, the search goes on with the other sources.
+
 ## 1.2.0
 
 ### Polski

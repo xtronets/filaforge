@@ -5,8 +5,11 @@ import io
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import helpers
 from filaforge.core import adaptive, defects, habits, history, measured, merge, net, process, research, review, spoolman, writer
@@ -899,6 +902,42 @@ class AdaptivePaTests(unittest.TestCase):
         ctx["process"].update(bridge_flow="1.5", bridge_density="120%")
         self.assertNotIn("bridge_flow_up", changes("gaps"))
         self.assertNotIn("bridge_density", changes("gaps"))
+
+
+class SharedPackagesTests(unittest.TestCase):
+    """OrcaSlicer keeps every plugin's packages in one folder and refuses to let a plugin open another's files."""
+
+    def test_pdf_reader_leaves_other_plugins_packages_alone(self):
+        names = ("fontTools", "PIL", "cryptography", "Crypto", "arabic_reshaper", "bidi")
+        script = """
+import os, sys
+shared, src, tests = sys.argv[1:4]
+sys.path[:0] = [src, tests]
+sys.path.append(shared)
+def audit(event, args):
+    if event == "open" and str(args[0]).startswith(shared + os.sep):
+        raise PermissionError("denied path: %s" % args[0])
+sys.addaudithook(audit)
+from test_core import make_pdf
+from filaforge.core.sources import tds
+import filaforge._vendor.pypdf
+print(tds.pdf_text(make_pdf(["Nozzle temperature 200-220"])).strip())
+"""
+        with tempfile.TemporaryDirectory() as shared:
+            shared = os.path.realpath(shared)
+            for name in names:
+                os.makedirs(os.path.join(shared, name))
+                with open(os.path.join(shared, name, "__init__.py"), "w", encoding="utf-8") as f:
+                    f.write("__version__ = '99'\n")
+            here = os.path.dirname(os.path.abspath(__file__))
+            # -S: only the shared folder can offer these packages, whatever this machine has installed
+            done = subprocess.run([sys.executable, "-S", "-c", script, shared, os.path.join(here, "..", "src"), here],
+                                  capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "Nozzle temperature 200-220"), done.stderr[-600:])
+
+    def test_a_broken_pdf_reader_does_not_stop_the_search(self):
+        with mock.patch.dict(sys.modules, {"filaforge._vendor.pypdf": None}):
+            self.assertEqual(tds.pdf_text(b"%PDF-1.4"), "")
 
 
 if __name__ == "__main__":
