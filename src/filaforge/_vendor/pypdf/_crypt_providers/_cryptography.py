@@ -27,13 +27,13 @@
 
 import secrets
 
-from cryptography import __version__
-from cryptography.exceptions import UnsupportedAlgorithm
-from cryptography.hazmat.decrepit.ciphers.algorithms import ARC4
-from cryptography.hazmat.primitives.ciphers.algorithms import AES
-from cryptography.hazmat.primitives.ciphers.base import Cipher
-from cryptography.hazmat.primitives.ciphers.modes import CBC, ECB
-from cryptography.hazmat.primitives.padding import PKCS7
+from filaforge._vendor.absent.cryptography import __version__
+from filaforge._vendor.absent.cryptography.exceptions import UnsupportedAlgorithm
+from filaforge._vendor.absent.cryptography.hazmat.decrepit.ciphers.algorithms import ARC4
+from filaforge._vendor.absent.cryptography.hazmat.primitives.ciphers.algorithms import AES
+from filaforge._vendor.absent.cryptography.hazmat.primitives.ciphers.base import Cipher
+from filaforge._vendor.absent.cryptography.hazmat.primitives.ciphers.modes import CBC, ECB
+from filaforge._vendor.absent.cryptography.hazmat.primitives.padding import PKCS7
 
 from filaforge._vendor.pypdf._crypt_providers._base import CryptBase
 from filaforge._vendor.pypdf._utils import logger_warning

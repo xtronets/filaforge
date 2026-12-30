@@ -47,10 +47,10 @@ def pdf_text(data):
     """The text of a PDF's pages, or "" when it can't be read."""
     import logging
     from ..files import no_bytecode
-    with no_bytecode():
-        from ..._vendor.pypdf import PdfReader   # vendored; imported here so the rest works without it
-    logging.getLogger("filaforge._vendor.pypdf").setLevel(logging.ERROR)   # its warnings about odd PDFs
     try:
+        with no_bytecode():
+            from ..._vendor.pypdf import PdfReader   # vendored; imported here so the rest works without it
+        logging.getLogger("filaforge._vendor.pypdf").setLevel(logging.ERROR)   # its warnings about odd PDFs
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             try:

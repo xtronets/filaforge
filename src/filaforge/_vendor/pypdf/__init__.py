@@ -21,7 +21,7 @@ from .pagerange import PageRange, parse_filename_page_ranges
 from .papersizes import PaperSize
 
 try:
-    import PIL
+    import filaforge._vendor.absent.PIL
 
     pil_version = PIL.__version__
 except ImportError:

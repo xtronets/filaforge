@@ -27,9 +27,9 @@
 
 import secrets
 
-from Crypto import __version__
-from Crypto.Cipher import AES, ARC4
-from Crypto.Util.Padding import pad, unpad
+from filaforge._vendor.absent.Crypto import __version__
+from filaforge._vendor.absent.Crypto.Cipher import AES, ARC4
+from filaforge._vendor.absent.Crypto.Util.Padding import pad, unpad
 
 from filaforge._vendor.pypdf._crypt_providers._base import CryptBase
 from filaforge._vendor.pypdf._utils import logger_warning
