@@ -18,11 +18,11 @@ jobs:
       TAG: ${{ github.event.release.tag_name }}
       PLUGIN_FILES: dist/filaforge_any.whl
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
